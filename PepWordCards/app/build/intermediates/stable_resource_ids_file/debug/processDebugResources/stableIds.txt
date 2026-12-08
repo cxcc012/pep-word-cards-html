@@ -1,2 +1,0 @@
-com.cxcc012.pepwordcards:style/AppTheme = 0x7f020000
-com.cxcc012.pepwordcards:string/app_name = 0x7f010000

@@ -1,7 +1,0 @@
-#Tue Dec 08 18:24:24 CST 2026
-base.1=/workspace/PepWordCards/app/build/intermediates/dex/debug/mergeProjectDexDebug/13/classes.dex
-path.1=13/classes.dex
-base.0=/workspace/PepWordCards/app/build/intermediates/dex/debug/mergeProjectDexDebug/0/classes.dex
-renamed.1=classes2.dex
-renamed.0=classes.dex
-path.0=0/classes.dex
