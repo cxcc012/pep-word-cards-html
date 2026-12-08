@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">人教PEP英语单词卡片</string>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#EEF3FB</item>
+        <item name="android:statusBarColor">#EEF3FB</item>
+        <item name="android:navigationBarColor">#EEF3FB</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#3B82F6</item>
+    </style>
+</resources>
