@@ -60,21 +60,17 @@
   body.dark .panel-actions button{background:var(--card);color:var(--muted);border-color:var(--line);}
   body.dark .chip{background:#17223a;color:#93c5fd;border-color:var(--line);}
 
-  /* 深浅色切换：平滑过渡 + 渐变扫过动画 */
-  body{transition:background-color .5s ease,color .5s ease;}
-  #themeSweep{position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;}
-  #themeSweep.play{animation:sweep .6s ease;}
-  @keyframes sweep{
-    0%{opacity:0;background:linear-gradient(120deg,rgba(59,130,246,0) 0%,rgba(59,130,246,.28) 50%,rgba(34,197,94,.22) 100%);}
-    55%{opacity:1;}
-    100%{opacity:0;}
-  }
+  /* 深浅色切换：从按钮位置向外扩散 */
+  body{transition:background-color .3s ease,color .3s ease;}
+  #themeSweep{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;}
 
-  /* 下载电脑版按钮（第一级右下角） */
+  /* 下载电脑版按钮（仅首页，右上角） */
   .dl-pc{
-    display:flex;align-items:center;gap:6px;margin:22px 0 0 auto;
+    position:fixed;right:16px;top:64px;z-index:55;
+    display:flex;align-items:center;gap:6px;
     height:42px;padding:0 16px;border-radius:14px;border:1px solid var(--line);
     background:var(--card);color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;
+    box-shadow:var(--shadow);
   }
   .dl-pc:active{transform:scale(.96);}
 
@@ -87,6 +83,7 @@
   .g-actions button{flex:1;height:46px;border-radius:14px;font-size:15px;font-weight:700;cursor:pointer;}
   .g-actions .cancel{border:1px solid var(--line);background:var(--card);color:var(--muted);}
   .g-actions .start{border:none;background:var(--primary);color:#fff;}
+  .g-actions .danger{border:none;background:var(--red);color:#fff;}
   .dl-method{
     display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;
     border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:16px;cursor:pointer;text-align:left;
@@ -96,10 +93,16 @@
   .dl-method .dm-name{font-size:16px;font-weight:700;}
   .dl-method .dm-desc{font-size:12px;color:var(--muted);margin-top:2px;}
 
-  /* 测试版标签与提醒横幅 */
-  .beta-tag{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#f59e0b;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle;}
-  .beta-banner{display:flex;align-items:center;gap:8px;margin:0 2px 10px;padding:10px 14px;border-radius:14px;background:#fef3c7;color:#92400e;font-size:13px;}
-  body.dark .beta-banner{background:#3a2f12;color:#fcd34d;}
+  /* 版本标签：new 新版绿 / old 旧版黄 / draft 草稿红 */
+  .ver-tag{display:inline-block;font-size:11px;font-weight:700;color:#fff;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle;}
+  .ver-tag.new{background:var(--green);}
+  .ver-tag.old{background:#f59e0b;}
+  .ver-tag.draft{background:var(--red);}
+  .ver-banner{display:flex;align-items:center;gap:8px;margin:0 2px 10px;padding:10px 14px;border-radius:14px;font-size:13px;}
+  .ver-banner.old{background:#fef3c7;color:#92400e;}
+  .ver-banner.draft{background:#fef2f2;color:#b91c1c;}
+  body.dark .ver-banner.old{background:#3a2f12;color:#fcd34d;}
+  body.dark .ver-banner.draft{background:#3a1d1d;color:#fca5a5;}
   .hc-soon{font-size:12px;color:var(--muted);margin-top:12px;}
 
 
@@ -170,10 +173,21 @@
     font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;
   }
   .tool-btn.on{background:#fff7ed;color:#ea580c;border-color:#fed7aa;}
+  #reset{background:#fef2f2;color:var(--red);border-color:#fecaca;}
+  body.dark #reset{background:#3a1d1d;color:#fca5a5;border-color:#7f2d2d;}
 
   .stats{display:flex;justify-content:center;gap:18px;margin-top:16px;font-size:13px;color:var(--muted);}
   .stats b{color:var(--text);}
   .empty{text-align:center;color:var(--muted);padding:60px 20px;font-size:15px;}
+
+  /* 背诵完成面板 */
+  .done-icon{width:76px;height:76px;border-radius:50%;background:#f0fdf4;color:var(--green);border:1px solid #bbf7d0;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:800;}
+  body.dark .done-icon{background:#14301f;border-color:#1f4d30;color:#4ade80;}
+  .done-title{font-size:21px;font-weight:800;}
+  .done-stat{font-size:14px;color:var(--muted);}
+  .done-stat b{color:var(--text);}
+  .done-back{margin-top:6px;height:42px;padding:0 24px;border:none;border-radius:14px;background:var(--primary);color:#fff;font-size:14px;font-weight:700;cursor:pointer;}
+  .done-back:active{transform:scale(.96);}
 
   /* 自选模式提示条 */
   .chip{display:none;align-items:center;gap:6px;margin:0 2px 10px;font-size:13px;color:var(--primary);background:#eff6ff;border:1px solid #bfdbfe;padding:7px 12px;border-radius:12px;width:fit-content;}
@@ -185,16 +199,16 @@
   .panel-box{position:fixed;left:50%;top:0;transform:translateX(-50%);width:100%;max-width:520px;height:100%;background:var(--bg);display:flex;flex-direction:column;z-index:51;}
   .panel-head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 10px;font-size:17px;font-weight:800;}
   .panel-head button{border:none;background:none;font-size:20px;color:var(--muted);cursor:pointer;}
-  .panel-search{margin:0 16px 10px;height:42px;border:1px solid var(--line);border-radius:14px;padding:0 14px;font-size:15px;background:#fff;outline:none;}
-  .panel-actions{display:flex;gap:10px;padding:0 16px 10px;}
-  .panel-actions button{flex:1;height:36px;border:1px solid var(--line);background:#fff;border-radius:12px;font-size:13px;color:var(--muted);cursor:pointer;}
-  .panel-list{flex:1;overflow-y:auto;padding:0 16px 120px;}
-  .panel-group-title{font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 6px;}
-  .panel-item{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;cursor:pointer;}
-  .panel-item input{width:20px;height:20px;accent-color:var(--primary);flex:0 0 auto;}
+  .panel-search{margin:0 16px 8px;height:38px;border:1px solid var(--line);border-radius:12px;padding:0 13px;font-size:14px;background:#fff;outline:none;}
+  .panel-actions{display:flex;gap:10px;padding:0 16px 8px;}
+  .panel-actions button{flex:1;height:34px;border:1px solid var(--line);background:#fff;border-radius:12px;font-size:13px;color:var(--muted);cursor:pointer;}
+  .panel-list{flex:1;overflow-y:auto;padding:0 16px 96px;}
+  .panel-group-title{font-size:12px;font-weight:700;color:var(--muted);margin:12px 0 5px;}
+  .panel-item{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:6px;cursor:pointer;}
+  .panel-item input{width:18px;height:18px;accent-color:var(--primary);flex:0 0 auto;}
   .panel-item .pi-main{flex:1;min-width:0;}
-  .panel-item .pi-en{font-size:16px;font-weight:700;word-break:break-word;}
-  .panel-item .pi-zh{font-size:13px;color:var(--muted);margin-top:2px;word-break:break-word;}
+  .panel-item .pi-en{font-size:15px;font-weight:700;word-break:break-word;}
+  .panel-item .pi-zh{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-word;}
   .panel-foot{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border-top:1px solid var(--line);}
   .panel-foot .pf-count{font-size:14px;color:var(--muted);}
   .panel-foot .pf-count b{color:var(--text);}
@@ -212,15 +226,19 @@
   .lang-toggle button{flex:1;height:38px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--muted);font-size:13px;cursor:pointer;}
   .lang-toggle button.on{background:var(--primary);color:#fff;border-color:var(--primary);font-weight:600;}
 
-  /* 首页年级选择 */
-  .semester-cards{display:flex;flex-direction:column;gap:16px;padding-top:26px;}
+  /* 首页册别选择：两个按钮占满全屏 */
+  #semesterView{min-height:100dvh;display:flex;flex-direction:column;}
+  .semester-cards{flex:1;display:flex;flex-direction:column;gap:16px;padding-top:14px;}
   .sem-card{
-    border:1px solid var(--line);background:var(--card);border-radius:24px;
-    padding:30px 22px;text-align:left;cursor:pointer;box-shadow:var(--shadow);
+    flex:1;display:flex;align-items:center;justify-content:space-between;gap:14px;
+    border:1px solid var(--line);background:var(--card);border-radius:26px;
+    padding:30px 26px;text-align:left;cursor:pointer;box-shadow:var(--shadow);
   }
   .sem-card:active{transform:scale(.98);}
-  .sem-card .sc-title{font-size:24px;font-weight:800;}
-  .sem-card .sc-sub{font-size:13px;color:var(--muted);margin-top:6px;}
+  .sem-card .sc-title{font-size:28px;font-weight:800;}
+  .sem-card .sc-sub{font-size:13px;color:var(--muted);margin-top:8px;}
+  .sem-card .sc-arrow{font-size:32px;font-weight:800;color:var(--primary);line-height:1;}
+  body.dark .sem-card .sc-arrow{color:#93c5fd;}
   .home-cards{display:flex;flex-direction:column;gap:16px;padding-top:26px;}
   .home-card{
     border:1px solid var(--line);background:var(--card);border-radius:24px;
@@ -270,12 +288,12 @@
   </header>
   <div class="semester-cards">
     <button class="sem-card" data-sem="上">
-      <div class="sc-title">上册</div>
-      <div class="sc-sub">第一学期 · 四至九年级上册</div>
+      <span><span class="sc-title">上册</span><span class="sc-sub" style="display:block;">第一学期 · 四至九年级上册</span></span>
+      <span class="sc-arrow">→</span>
     </button>
     <button class="sem-card" data-sem="下">
-      <div class="sc-title">下册</div>
-      <div class="sc-sub">第二学期 · 四至七年级下册</div>
+      <span><span class="sc-title">下册</span><span class="sc-sub" style="display:block;">第二学期 · 四至七年级下册</span></span>
+      <span class="sc-arrow">→</span>
     </button>
   </div>
   <button class="dl-pc" id="dlPc">下载电脑版</button>
@@ -299,12 +317,7 @@
     <p id="deckSub"></p>
   </header>
 
-  <div class="beta-banner" id="betaBanner" style="display:none">⚠ 测试版词表，词条可能不准确，请以教材为准</div>
-
-  <div class="progress-row">
-    <div class="progress-bar"><i id="bar"></i></div>
-    <div class="progress-txt" id="progressTxt">0 / 0</div>
-  </div>
+  <div class="ver-banner" id="betaBanner" style="display:none"></div>
 
   <div class="tabs" id="tabs"></div>
   <div class="tabs" id="posTabs"></div>
@@ -314,8 +327,19 @@
   </div>
   <div class="chip" id="customChip">自选模式 · 已选 <b id="chipCount">0</b> 词 <span class="exit" id="chipExit">✕ 退出</span></div>
 
+  <div class="progress-row">
+    <div class="progress-bar"><i id="bar"></i></div>
+    <div class="progress-txt" id="progressTxt">0 / 0</div>
+  </div>
+
   <div class="card-stage" id="stage">
     <div class="empty" id="empty" style="display:none;position:absolute;inset:0;flex-direction:column;gap:8px;justify-content:center;">🎉 这一组没有需要复习的单词<br>换个单元，或关闭「只看不熟的」</div>
+    <div class="done" id="done" style="display:none;position:absolute;inset:0;flex-direction:column;gap:12px;justify-content:center;align-items:center;text-align:center;">
+      <div class="done-icon">✓</div>
+      <div class="done-title">本组已完成</div>
+      <div class="done-stat">共 <b id="doneTotal">0</b> 词 · 认识 <b id="doneKnown">0</b> · 不认识 <b id="doneUnknown">0</b></div>
+      <button class="done-back" id="doneBack">重新背诵</button>
+    </div>
     <div class="card" id="card">
       <div class="face front">
         <span class="badge" id="frontUnit"></span>
@@ -372,6 +396,7 @@
     <button id="panelAll">全选当前结果</button>
     <button id="panelClear">清空当前结果</button>
   </div>
+  <div class="tabs" id="panelUnitTabs" style="padding:0 16px 6px;"></div>
   <div class="tabs" id="panelPosTabs" style="padding:0 16px 10px;"></div>
   <div class="panel-list" id="panelList"></div>
   <div class="panel-foot">
@@ -2656,8 +2681,16 @@ const WORDS_G9 = [
 ];
 
 const GRADES = {
-  g8: { num:8, semester:"上", beta:true, label:"八年级上册", sub:"草稿词表 · 可能与现行教材有出入 · 仅供预习", units:G8_UNITS, words:WORDS_G8, marksKey:"pep7_g8_marks", selKey:"pep7_g8_sel" }
+  g8: { num:8, semester:"上", ver:"old", label:"八年级上册", sub:"旧版教材词表 · 可能与现行版本有出入 · 仅供预习", units:G8_UNITS, words:WORDS_G8, marksKey:"pep7_g8_marks", selKey:"pep7_g8_sel" }
 };
+
+/* 版本元信息：new 官方新版(绿,不提醒) / old 旧版(黄,提醒) / draft 草稿其他(红,提醒) */
+const VER = {
+  new:  { tag:"新版",   warn:false, banner:"", },
+  old:  { tag:"旧版",   warn:true,  banner:"⚠ 旧版教材词表，可能与现行版本有出入，请以教材为准" },
+  draft:{ tag:"其他版本", warn:true,  banner:"⚠ 其他版本词表，来源混杂、词条可能不准确，请以教材为准" },
+};
+function verMeta(g){ return VER[g.ver] || VER.draft; }
 
 /* ============ 状态 ============ */
 let activeGrade = "g7";
@@ -2689,8 +2722,10 @@ let customMode = false; // 自选模式
 let deck = [];      // 当前展示的词索引（指向 WORDS）
 let pos = 0;
 let flipped = false;
+let finished = false;
 let panelFilter = "";
 let panelPos = "all";
+let panelUnit = "all";
 const LS_FRONT = "pep7_v1_front";
 const LS = {
   get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
@@ -2701,6 +2736,11 @@ let currentWord = "";
 
 const $ = id => document.getElementById(id);
 const unitLabel = k => (G().units.find(u=>u.key===k)||{}).label || k;
+function shortUnit(label){
+  let m = (label||"").match(/Unit\s*(\d+)/); if(m) return "U"+m[1];
+  m = (label||"").match(/Starter\s*(\d+)/); if(m) return "预备"+m[1];
+  return label;
+}
 
 /* 进入某年级时载入该年级的标记与勾选 */
 function loadGrade(){
@@ -2709,7 +2749,8 @@ function loadGrade(){
   selected = new Set();
   try{ (JSON.parse(LS.get(g.selKey)) || []).forEach(e=>selected.add(e)); }catch(e){}
   currentUnit = "all"; currentPos = "all"; reviewOnly = false; customMode = false;
-  panelFilter = ""; panelPos = "all";
+  finished = false;
+  panelFilter = ""; panelPos = "all"; panelUnit = "all";
 }
 function saveMarks(){ LS.set(G().marksKey, JSON.stringify(marks)); }
 function saveSelected(){ LS.set(G().selKey, JSON.stringify([...selected])); }
@@ -2721,7 +2762,7 @@ function renderTabs(){
   G().units.forEach(u=>{
     const b = document.createElement("button");
     b.className = "tab" + (u.key===currentUnit ? " active" : "");
-    b.textContent = u.label;
+    b.textContent = shortUnit(u.label);
     b.onclick = ()=>{ currentUnit = u.key; customMode=false; renderTabs(); updateChip(); buildDeck(); };
     tabs.appendChild(b);
   });
@@ -2753,6 +2794,7 @@ function buildDeck(){
   });
   pos = 0;
   flipped = false;
+  finished = false;
   renderCard();
   updateStats();
 }
@@ -2806,15 +2848,24 @@ function applyTheme(){
   document.body.classList.toggle("dark", theme==="dark");
   $("themeToggle").textContent = theme==="dark" ? "☀️" : "🌙";
 }
-function playSweep(){
-  const s=$("themeSweep");
-  s.classList.remove("play"); void s.offsetWidth; s.classList.add("play");
+function themeRipple(){
+  const btn=$("themeToggle"), s=$("themeSweep");
+  const r=btn.getBoundingClientRect();
+  const cx=r.left+r.width/2, cy=r.top+r.height/2;
+  s.style.background=getComputedStyle(document.body).getPropertyValue("--bg").trim();
+  const radius=Math.hypot(Math.max(cx,innerWidth-cx),Math.max(cy,innerHeight-cy));
+  s.style.opacity="1";
+  const anim=s.animate(
+    [{clipPath:`circle(0px at ${cx}px ${cy}px)`},
+     {clipPath:`circle(${radius}px at ${cx}px ${cy}px)`}],
+    {duration:380,easing:"ease-in-out",fill:"forwards"});
+  anim.onfinish=()=>{ s.style.opacity="0"; s.style.clipPath=""; };
 }
 $("themeToggle").onclick = ()=>{
   theme = theme==="dark" ? "light" : "dark";
   LS.set(LS_THEME, theme);
   applyTheme();
-  playSweep();
+  themeRipple();
 };
 
 /* ============ 通用弹窗 ============ */
@@ -2858,10 +2909,12 @@ function openDownloadMethods(){
 
 /* ============ 渲染卡片 ============ */
 function renderCard(){
+  if(finished) return;
   const card = $("card");
   card.classList.toggle("flipped", flipped);
   if(deck.length===0){
     $("empty").style.display = "flex";
+    $("done").style.display = "none";
     card.style.display = "none";
     $("counter").textContent = "0 / 0";
     $("progressTxt").textContent = "0 / 0";
@@ -2869,6 +2922,7 @@ function renderCard(){
     return;
   }
   $("empty").style.display = "none";
+  $("done").style.display = "none";
   card.style.display = "flex";
 
   const w = G().words[deck[pos]];
@@ -2890,14 +2944,34 @@ function renderCard(){
 function mark(state){
   if(deck.length===0) return;
   const w = G().words[deck[pos]];
-  if(state==="known"){ marks[w.en] = "known"; }
-  else { marks[w.en] = "unknown"; }
+  marks[w.en] = state==="known" ? "known" : "unknown";
   saveMarks();
-  next();
   updateStats();
+  if(pos<deck.length-1){ next(); } else { enterDone(); }
 }
-function next(){ if(pos<deck.length-1){ pos++; flipped=frontLang==="zh"; renderCard(); } }
-function prev(){ if(pos>0){ pos--; flipped=frontLang==="zh"; renderCard(); } }
+function enterDone(){
+  finished = true;
+  let k=0,u=0;
+  deck.forEach(i=>{ const w=G().words[i]; if(marks[w.en]==="known")k++; else if(marks[w.en]==="unknown")u++; });
+  $("doneTotal").textContent = deck.length;
+  $("doneKnown").textContent = k;
+  $("doneUnknown").textContent = u;
+  $("empty").style.display = "none";
+  $("card").style.display = "none";
+  $("done").style.display = "flex";
+  $("counter").textContent = deck.length+" / "+deck.length;
+  $("progressTxt").textContent = deck.length+" / "+deck.length;
+  $("bar").style.width = "100%";
+}
+function next(){
+  if(finished || deck.length===0) return;
+  if(pos<deck.length-1){ pos++; flipped=frontLang==="zh"; renderCard(); }
+  else enterDone();
+}
+function prev(){
+  if(finished){ finished=false; pos=Math.max(0,deck.length-1); flipped=frontLang==="zh"; renderCard(); return; }
+  if(pos>0){ pos--; flipped=frontLang==="zh"; renderCard(); }
+}
 
 function updateStats(){
   let k=0,u=0;
@@ -2912,6 +2986,7 @@ function updateStats(){
 $("card").addEventListener("click", ()=>{ flipped=!flipped; renderCard(); });
 $("next").onclick = next;
 $("prev").onclick = prev;
+$("doneBack").onclick = ()=>{ finished=false; pos=0; flipped=frontLang==="zh"; renderCard(); };
 $("markKnown").onclick = ()=>mark("known");
 $("markUnknown").onclick = ()=>mark("unknown");
 
@@ -2928,7 +3003,7 @@ $("shuffle").onclick = ()=>{
     const j=Math.floor(Math.random()*(i+1));
     [deck[i],deck[j]]=[deck[j],deck[i]];
   }
-  pos=0; flipped=false; renderCard();
+  pos=0; flipped=false; finished=false; renderCard();
 };
 
 $("reviewOnly").onclick = ()=>{
@@ -2938,7 +3013,17 @@ $("reviewOnly").onclick = ()=>{
 };
 
 $("reset").onclick = ()=>{
-  marks={}; saveMarks(); updateStats(); buildDeck();
+  openModal({
+    title:"重置标记",
+    body:"确定要清空本册所有「认识 / 不认识」标记吗？此操作不可恢复。",
+    actions:[
+      {label:"取消", cls:"cancel"},
+      {label:"确认重置", cls:"danger", onClick:()=>{
+        closeModal();
+        marks={}; saveMarks(); updateStats(); buildDeck();
+      }}
+    ]
+  });
 };
 
 /* ============ 自选单词面板 ============ */
@@ -2946,8 +3031,26 @@ function visibleWords(){
   const q = panelFilter.trim().toLowerCase();
   return G().words.filter(w=>{
     if(q && !(w.en.toLowerCase().includes(q) || w.zh.toLowerCase().includes(q))) return false;
+    if(panelUnit!=="all" && w.unit!==panelUnit) return false;
     if(panelPos!=="all" && posGroup(w)!==panelPos) return false;
     return true;
+  });
+}
+
+function renderPanelUnitTabs(){
+  const box = $("panelUnitTabs");
+  box.innerHTML = "";
+  const all = document.createElement("button");
+  all.className = "tab" + (panelUnit==="all" ? " active" : "");
+  all.textContent = "全部单元";
+  all.onclick = ()=>{ panelUnit="all"; renderPanelUnitTabs(); renderPanel(); };
+  box.appendChild(all);
+  G().units.filter(u=>u.key!=="all").forEach(u=>{
+    const b = document.createElement("button");
+    b.className = "tab" + (u.key===panelUnit ? " active" : "");
+    b.textContent = shortUnit(u.label);
+    b.onclick = ()=>{ panelUnit = u.key; renderPanelUnitTabs(); renderPanel(); };
+    box.appendChild(b);
   });
 }
 
@@ -3004,6 +3107,7 @@ function renderPanel(){
 function openPanel(){
   $("panelMask").style.display = "block";
   $("panelBox").style.display = "flex";
+  renderPanelUnitTabs();
   renderPanelPosTabs();
   renderPanel();
 }
@@ -3053,6 +3157,7 @@ function enterSemester(sem){
   activeSemester = sem;
   renderGradeCards();
   $("semesterView").style.display = "none";
+  $("dlPc").style.display = "none";
   $("gradeTitle").textContent = `${sem}册 · 单词卡片`;
   $("gradeView").style.display = "block";
 }
@@ -3062,12 +3167,15 @@ function renderGradeCards(){
   const list = Object.entries(GRADES)
     .filter(([,g])=>g.semester===activeSemester)
     .sort((a,b)=>a[1].num-b[1].num);
-  box.innerHTML = list.map(([key,g])=>`
+  box.innerHTML = list.map(([key,g])=>{
+    const v=verMeta(g);
+    return `
     <button class="home-card" data-grade="${key}">
-      <div class="hc-title">${g.label}${g.beta?'<span class="beta-tag">测试版</span>':''}</div>
+      <div class="hc-title">${g.label}<span class="ver-tag ${g.ver}">${v.tag}</span></div>
       <div class="hc-sub">${g.sub}</div>
       <div class="hc-count">共 ${g.words.length} 词</div>
-    </button>`).join("");
+    </button>`;
+  }).join("");
   box.querySelectorAll(".home-card[data-grade]").forEach(card=>{
     card.onclick = ()=>enterGrade(card.dataset.grade);
   });
@@ -3080,15 +3188,17 @@ function enterGrade(key){
     loadGrade();
     $("deckTitle").textContent = g.label;
     $("deckSub").textContent = g.sub;
-    $("betaBanner").style.display = g.beta ? "flex" : "none";
+    const bn=$("betaBanner");
+    if(g.ver==="new"){ bn.style.display="none"; }
+    else{ bn.className="ver-banner "+g.ver; bn.textContent=verMeta(g).banner; bn.style.display="flex"; }
     $("gradeView").style.display = "none";
     $("deckView").style.display = "block";
     renderTabs(); renderPosTabs(); updateChip(); applyFrontLang(); buildDeck();
   };
-  if(g.beta){
+  if(verMeta(g).warn){
     openModal({
-      title:"测试版提醒",
-      body:"本词表为测试版，词条可能不准确，请以教材为准。是否继续背诵？",
+      title: g.ver==="old" ? "旧版教材提醒" : "其他版本提醒",
+      body: verMeta(g).banner + " 是否继续背诵？",
       actions:[
         {label:"返回",cls:"cancel"},
         {label:"继续",cls:"start",onClick:()=>{ closeModal(); proceed(); }}
@@ -3105,6 +3215,7 @@ function goHome(){
 function backToSemester(){
   $("gradeView").style.display = "none";
   $("semesterView").style.display = "block";
+  $("dlPc").style.display = "flex";
 }
 document.querySelectorAll(".sem-card").forEach(card=>{
   card.onclick = ()=>enterSemester(card.dataset.sem);
@@ -3124,7 +3235,10 @@ applyTheme();
   loadGrade();
   $("deckTitle").textContent = g.label;
   $("deckSub").textContent = g.sub;
-  $("betaBanner").style.display = g.beta ? "flex" : "none";
+  const bn=$("betaBanner");
+  if(g.ver==="new"){ bn.style.display="none"; }
+  else{ bn.className="ver-banner "+g.ver; bn.textContent=VER[g.ver].banner; bn.style.display="flex"; }
+  $("dlPc").style.display="none";
   $("semesterView").style.display = "none";
   $("gradeView").style.display = "none";
   $("deckView").style.display = "block";

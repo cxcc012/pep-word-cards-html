@@ -16,8 +16,20 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.os.Message;
+import android.webkit.WebResourceResponse;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 
 public class MainActivity extends Activity {
+    private static final String AUDIO_HOST = "dict.youdao.com";
+    private static final String AUDIO_DIR = "audio/";
+
     private WebView webView;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -50,6 +62,19 @@ public class MainActivity extends Activity {
             @SuppressWarnings("deprecation")
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return handleNavigation(Uri.parse(url));
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                WebResourceResponse local = serveLocalAudio(request.getUrl());
+                return local != null ? local : super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+                WebResourceResponse local = serveLocalAudio(Uri.parse(url));
+                return local != null ? local : super.shouldInterceptRequest(view, url);
             }
         });
 
@@ -96,6 +121,72 @@ public class MainActivity extends Activity {
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl("file:///android_asset/index.html");
+        }
+    }
+
+    /**
+     * 离线朗读：页面请求有道发音时，直接返回打包在 assets/audio 下的同名 MP3。
+     * 文件名使用单词的 MD5，避免中文/特殊字符路径问题。找不到时返回 null，
+     * 让 WebView 继续走网络，联网时行为与网页版一致。
+     */
+    private WebResourceResponse serveLocalAudio(Uri uri) {
+        if (uri == null || uri.getHost() == null || !AUDIO_HOST.equalsIgnoreCase(uri.getHost())) {
+            return null;
+        }
+        String word = uri.getQueryParameter("audio");
+        if (word == null || word.isEmpty()) {
+            return null;
+        }
+        String assetName = AUDIO_DIR + md5(word) + ".mp3";
+        try {
+            byte[] data = readAsset(assetName);
+            if (data == null || data.length == 0) {
+                return null;
+            }
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("Cache-Control", "max-age=86400");
+            return new WebResourceResponse("audio/mpeg", null, 200, "OK",
+                    headers, new ByteArrayInputStream(data));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private byte[] readAsset(String name) {
+        InputStream in = null;
+        try {
+            in = getAssets().open(name);
+            byte[] buffer = new byte[16 * 1024];
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
+        } catch (IOException e) {
+            return null;
+        } finally {
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (IOException ignored) {
+                }
+            }
+        }
+    }
+
+    private static String md5(String text) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("MD5");
+            byte[] bytes = digest.digest(text.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder(bytes.length * 2);
+            for (byte b : bytes) {
+                sb.append(String.format(Locale.US, "%02x", b & 0xff));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
         }
     }
 
