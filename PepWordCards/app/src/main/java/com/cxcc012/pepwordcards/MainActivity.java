@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private static final String AUDIO_DIR = "audio/";
 
     private WebView webView;
+    private UpdateManager updateManager;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -122,6 +123,9 @@ public class MainActivity extends Activity {
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl("file:///android_asset/index.html");
         }
+
+        updateManager = new UpdateManager(this);
+        updateManager.start();
     }
 
     /**
@@ -222,6 +226,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (updateManager != null) updateManager.onResume();
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         webView.saveState(outState);
         super.onSaveInstanceState(outState);
@@ -229,6 +239,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (updateManager != null) updateManager.destroy();
         if (webView != null) {
             webView.stopLoading();
             webView.setWebChromeClient(null);
