@@ -1,0 +1,6 @@
+{
+  "versionCode": 6,
+  "versionName": "1.5.0",
+  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.5.0/PepWordCards-Android7.apk",
+  "notes": "新增右下角检查更新按钮；没有新版本时会弹窗提示已是最新版本。"
+}

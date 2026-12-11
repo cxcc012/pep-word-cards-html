@@ -4,12 +4,18 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -30,7 +36,10 @@ public class MainActivity extends Activity {
     private static final String AUDIO_HOST = "dict.youdao.com";
     private static final String AUDIO_DIR = "audio/";
 
+    private static final int BUTTON_MARGIN_DP = 16;
+
     private WebView webView;
+    private TextView checkUpdateButton;
     private UpdateManager updateManager;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -38,11 +47,22 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        FrameLayout rootView = new FrameLayout(this);
         webView = new WebView(this);
-        webView.setLayoutParams(new ViewGroup.LayoutParams(
+        rootView.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        setContentView(webView);
+
+        checkUpdateButton = createCheckUpdateButton();
+        FrameLayout.LayoutParams buttonParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        buttonParams.gravity = Gravity.BOTTOM | Gravity.END;
+        int margin = dp(BUTTON_MARGIN_DP);
+        buttonParams.setMargins(margin, margin, margin, margin);
+        rootView.addView(checkUpdateButton, buttonParams);
+
+        setContentView(rootView);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -115,6 +135,14 @@ public class MainActivity extends Activity {
                             insets.getSystemWindowInsetTop(),
                             insets.getSystemWindowInsetRight(),
                             insets.getSystemWindowInsetBottom());
+                    if (checkUpdateButton != null) {
+                        ViewGroup.LayoutParams params = checkUpdateButton.getLayoutParams();
+                        if (params instanceof FrameLayout.LayoutParams) {
+                            ((FrameLayout.LayoutParams) params).bottomMargin =
+                                    dp(BUTTON_MARGIN_DP) + insets.getSystemWindowInsetBottom();
+                            checkUpdateButton.setLayoutParams(params);
+                        }
+                    }
                     return insets;
                 }
             });
@@ -125,7 +153,33 @@ public class MainActivity extends Activity {
         }
 
         updateManager = new UpdateManager(this);
+        checkUpdateButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                updateManager.checkManually();
+            }
+        });
         updateManager.start();
+    }
+
+    private TextView createCheckUpdateButton() {
+        TextView button = new TextView(this);
+        button.setText("检查更新");
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        button.setTextColor(Color.WHITE);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(14), dp(8), dp(14), dp(8));
+        button.setContentDescription("检查更新");
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(Color.parseColor("#2F6FED"));
+        background.setCornerRadius(dp(20));
+        button.setBackground(background);
+        button.setElevation(dp(4));
+        return button;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     /**

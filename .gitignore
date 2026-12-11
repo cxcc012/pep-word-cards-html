@@ -1,6 +1,7 @@
 .gradle/
 .android-sdk/
 .signing/
+PepWordCards-signing-backup.zip
 **/build/
 local.properties
 .idea/

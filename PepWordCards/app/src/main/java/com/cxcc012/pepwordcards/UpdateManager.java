@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 
 final class UpdateManager {
     private static final String UPDATE_URL =
-            "https://raw.githubusercontent.com/cxcc012/pep-word-cards-html/main/update-stable.json";
+            "https://raw.githubusercontent.com/cxcc012/pep-word-cards-html/main/update-v2.json";
     private static final String DOWNLOAD_URL_PREFIX =
             "https://github.com/cxcc012/pep-word-cards-html/releases/download/";
     private static final String PREFS = "app_update";
@@ -46,6 +46,7 @@ final class UpdateManager {
     private boolean receiverRegistered;
     private boolean installStarted;
     private boolean waitingForInstallPermission;
+    private boolean checking;
     private AlertDialog updateDialog;
 
     private final BroadcastReceiver downloadReceiver = new BroadcastReceiver() {
@@ -73,7 +74,20 @@ final class UpdateManager {
             activity.registerReceiver(downloadReceiver, filter);
         }
         receiverRegistered = true;
-        checkForUpdate();
+        check(false);
+    }
+
+    /**
+     * 用户点击“检查更新”按钮时调用。
+     * 有新版本则弹更新提示；没有新版本或网络失败也会给出明确反馈。
+     */
+    void checkManually() {
+        if (checking) {
+            Toast.makeText(activity, "正在检查更新，请稍候", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Toast.makeText(activity, "正在检查更新…", Toast.LENGTH_SHORT).show();
+        check(true);
     }
 
     void onResume() {
@@ -106,20 +120,43 @@ final class UpdateManager {
         executor.shutdownNow();
     }
 
-    private void checkForUpdate() {
+    private void check(final boolean userInitiated) {
+        if (checking) return;
+        checking = true;
         executor.execute(new Runnable() {
             @Override
             public void run() {
                 final ReleaseInfo release = fetchReleaseInfo();
-                if (release == null || release.versionCode <= BuildConfig.VERSION_CODE) return;
                 activity.runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        showUpdateDialog(release);
+                        checking = false;
+                        if (activity.isFinishing() || activity.isDestroyed()) return;
+                        if (release == null) {
+                            if (userInitiated) {
+                                showMessage("检查失败", "无法连接更新服务器，请检查网络后重试。");
+                            }
+                            return;
+                        }
+                        if (release.versionCode > BuildConfig.VERSION_CODE) {
+                            showUpdateDialog(release);
+                        } else if (userInitiated) {
+                            showMessage("已是最新版本",
+                                    "当前版本 " + BuildConfig.VERSION_NAME + " 已是最新版本。");
+                        }
                     }
                 });
             }
         });
+    }
+
+    private void showMessage(String title, String message) {
+        if (activity.isFinishing() || activity.isDestroyed()) return;
+        new AlertDialog.Builder(activity)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("知道了", null)
+                .show();
     }
 
     private ReleaseInfo fetchReleaseInfo() {
