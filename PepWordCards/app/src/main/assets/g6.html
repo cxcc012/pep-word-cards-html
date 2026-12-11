@@ -64,9 +64,9 @@
   body{transition:background-color .3s ease,color .3s ease;}
   #themeSweep{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;}
 
-  /* 下载电脑版按钮（仅首页，右上角） */
+  /* 下载手机/电脑版按钮（仅首页，左上角） */
   .dl-pc{
-    position:fixed;right:16px;top:64px;z-index:55;
+    position:fixed;left:16px;top:64px;z-index:55;
     display:flex;align-items:center;gap:6px;
     height:42px;padding:0 16px;border-radius:14px;border:1px solid var(--line);
     background:var(--card);color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;
@@ -76,10 +76,10 @@
 
   /* 通用确认/选择弹窗 */
   .g-mask{position:fixed;inset:0;z-index:80;background:rgba(15,23,42,.5);display:none;align-items:center;justify-content:center;padding:24px;}
-  .g-box{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 20px;box-shadow:var(--shadow);}
-  .g-title{font-size:18px;font-weight:800;margin-bottom:10px;}
-  .g-body{font-size:14px;color:var(--muted);line-height:1.6;}
-  .g-actions{display:flex;gap:12px;margin-top:18px;}
+  .g-box{width:100%;max-width:380px;max-height:84vh;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 20px;box-shadow:var(--shadow);}
+  .g-title{font-size:18px;font-weight:800;margin-bottom:10px;flex-shrink:0;}
+  .g-body{font-size:14px;color:var(--muted);line-height:1.6;overflow:auto;flex:1;min-height:0;}
+  .g-actions{display:flex;gap:12px;margin-top:18px;flex-shrink:0;}
   .g-actions button{flex:1;height:46px;border-radius:14px;font-size:15px;font-weight:700;cursor:pointer;}
   .g-actions .cancel{border:1px solid var(--line);background:var(--card);color:var(--muted);}
   .g-actions .start{border:none;background:var(--primary);color:#fff;}
@@ -92,6 +92,18 @@
   .dl-method .dm-icon{font-size:22px;}
   .dl-method .dm-name{font-size:16px;font-weight:700;}
   .dl-method .dm-desc{font-size:12px;color:var(--muted);margin-top:2px;}
+  .dm-tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:middle;background:#dbeafe;color:#2563d8;}
+
+  /* 复习记录列表 */
+  .rl-actions{position:sticky;top:0;z-index:2;background:var(--card);display:flex;flex-direction:column;gap:10px;margin-bottom:12px;padding-bottom:8px;}
+  .rl-actions .dl-method{margin-top:0;padding:12px 14px;gap:10px;border-radius:14px;}
+  .rl-actions .dm-name{font-size:15px;}
+  .rl-actions .dm-desc{font-size:11px;margin-top:1px;}
+  .rl-list{display:flex;flex-direction:column;gap:10px;margin-top:4px;}
+  .rl-item{border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:12px 14px;}
+  .rl-en{font-size:15px;font-weight:700;}
+  .rl-zh{font-size:13px;color:var(--muted);margin-top:2px;}
+  .rl-meta{font-size:11px;color:var(--muted);margin-top:4px;}
 
   /* 版本标签：new 新版绿 / old 旧版黄 / draft 草稿红 */
   .ver-tag{display:inline-block;font-size:11px;font-weight:700;color:#fff;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle;}
@@ -296,7 +308,7 @@
       <span class="sc-arrow">→</span>
     </button>
   </div>
-  <button class="dl-pc" id="dlPc">下载电脑版</button>
+  <button class="dl-pc" id="dlPc">下载手机/电脑版</button>
 </div>
 
 <!-- 第二级：该册别下的年级卡片（动态渲染，按年级号升序） -->
@@ -374,6 +386,7 @@
     <button class="tool-btn" id="pickWords">☑ 自选单词</button>
     <button class="tool-btn" id="shuffle">🔀 打乱顺序</button>
     <button class="tool-btn" id="reviewOnly">📌 只看不熟的</button>
+    <button class="tool-btn" id="reviewLog">复习中心</button>
     <button class="tool-btn" id="reset">♻ 重置标记</button>
   </div>
 
@@ -2719,7 +2732,9 @@ let currentUnit = "all";
 let currentPos = "all";
 let reviewOnly = false;
 let customMode = false; // 自选模式
-let deck = [];      // 当前展示的词索引（指向 WORDS）
+let mixedMode = false;  // 跨册集中复习模式
+let mKnown = 0, mUnknown = 0;
+let deck = [];      // 当前展示的词索引（指向 WORDS；混合模式为 {g,i}）
 let pos = 0;
 let flipped = false;
 let finished = false;
@@ -2727,6 +2742,7 @@ let panelFilter = "";
 let panelPos = "all";
 let panelUnit = "all";
 const LS_FRONT = "pep7_v1_front";
+const LS_REVIEW_LOG = "pep7_review_log";
 const LS = {
   get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
   set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
@@ -2735,7 +2751,12 @@ let frontLang = LS.get(LS_FRONT)==="zh" ? "zh" : "en";
 let currentWord = "";
 
 const $ = id => document.getElementById(id);
-const unitLabel = k => (G().units.find(u=>u.key===k)||{}).label || k;
+const unitLabelOf = (g,k) => (g.units.find(u=>u.key===k)||{}).label || k;
+const unitLabel = k => unitLabelOf(G(), k);
+function deckEntry(i){
+  if(mixedMode){ const e=deck[i]; return {g:GRADES[e.g], w:GRADES[e.g].words[e.i]}; }
+  return {g:G(), w:G().words[deck[i]]};
+}
 function shortUnit(label){
   let m = (label||"").match(/Unit\s*(\d+)/); if(m) return "U"+m[1];
   m = (label||"").match(/Starter\s*(\d+)/); if(m) return "预备"+m[1];
@@ -2749,11 +2770,113 @@ function loadGrade(){
   selected = new Set();
   try{ (JSON.parse(LS.get(g.selKey)) || []).forEach(e=>selected.add(e)); }catch(e){}
   currentUnit = "all"; currentPos = "all"; reviewOnly = false; customMode = false;
+  mixedMode = false; mKnown = 0; mUnknown = 0;
   finished = false;
   panelFilter = ""; panelPos = "all"; panelUnit = "all";
 }
 function saveMarks(){ LS.set(G().marksKey, JSON.stringify(marks)); }
 function saveSelected(){ LS.set(G().selKey, JSON.stringify([...selected])); }
+
+/* ============ 复习日志（存浏览器） ============ */
+function loadReviewLog(){ try{ return JSON.parse(LS.get(LS_REVIEW_LOG)) || []; }catch(e){ return []; } }
+function saveReviewLog(list){ LS.set(LS_REVIEW_LOG, JSON.stringify(list.slice(-500))); }
+function fmtReviewTime(ts){
+  const d=new Date(ts), p=n=>String(n).padStart(2,"0");
+  return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function addReviewLog(w, gEntry){
+  const g = gEntry || G();
+  const list=loadReviewLog();
+  list.push({en:w.en, zh:w.zh, ipa:w.ipa, pos:w.pos, unit:unitLabelOf(g,w.unit), grade:g.label, ts:Date.now()});
+  saveReviewLog(list);
+}
+function findGradeKeyByLabel(label){ return Object.keys(GRADES).find(k=>GRADES[k].label===label); }
+function openReviewLog(){
+  const list=loadReviewLog();
+  if(!list.length){
+    openModal({title:"复习中心", body:"还没有复习记录，标「不认识」的词会自动记到这里。", actions:[{label:"关闭", cls:"cancel"}]});
+    return;
+  }
+  const items=[...list].reverse().map(r=>
+    `<div class="rl-item"><div class="rl-en">${r.en}</div><div class="rl-zh">${r.zh||""}</div><div class="rl-meta">${r.grade} · ${r.unit||""} · ${fmtReviewTime(r.ts)}</div></div>`
+  ).join("");
+  const body =
+    '<div class="rl-actions">'+
+      '<button class="dl-method" id="crossReview"><span><span class="dm-name">跨册集中复习</span><span class="dm-desc">把所有不会的词汇总成一组卡片复习</span></span></button>'+
+      '<button class="dl-method" id="gradeReview"><span><span class="dm-name">本册不会的</span><span class="dm-desc">只复习当前册里标过不认识的词</span></span></button>'+
+      '<button class="dl-method" id="copyList"><span><span class="dm-name">复制复习清单</span><span class="dm-desc">复制单词、释义、册别单元到剪贴板</span></span></button>'+
+      '<button class="dl-method" id="pickReview"><span><span class="dm-name">自选单词</span><span class="dm-desc">自己勾选本册要复习的单词</span></span></button>'+
+    '</div>'+
+    `<div class="rl-list">${items}</div>`;
+  openModal({
+    title:`复习中心（${list.length}）`,
+    body,
+    actions:[
+      {label:"清除记录", cls:"danger", onClick:clearReviewLog},
+      {label:"关闭", cls:"cancel"}
+    ]
+  });
+  $("crossReview").onclick = startCrossReview;
+  $("gradeReview").onclick = startGradeReview;
+  $("copyList").onclick = copyReviewList;
+  $("pickReview").onclick = ()=>{ closeModal(); openPanel(); };
+}
+function startCrossReview(){
+  const list=loadReviewLog();
+  const seen=new Set(); const entries=[];
+  for(const r of [...list].reverse()){
+    if(seen.has(r.en)) continue;
+    let gKey=findGradeKeyByLabel(r.grade);
+    let i=gKey!=null?GRADES[gKey].words.findIndex(w=>w.en===r.en):-1;
+    if(i<0){
+      for(const k of Object.keys(GRADES)){ const j=GRADES[k].words.findIndex(w=>w.en===r.en); if(j>=0){gKey=k;i=j;break;} }
+    }
+    if(i>=0){ seen.add(r.en); entries.push({g:gKey,i}); }
+  }
+  if(!entries.length){ alert("没有可复习的单词"); return; }
+  mixedMode=true; mKnown=0; mUnknown=0;
+  deck=entries; pos=0; flipped=frontLang==="zh"; finished=false;
+  $("gradeView").style.display="none";
+  $("deckView").style.display="block";
+  $("deckTitle").textContent="跨册复习";
+  $("deckSub").textContent=`共 ${entries.length} 个不会的词`;
+  closeModal(); renderCard(); updateStats();
+}
+function startGradeReview(){
+  reviewOnly=true;
+  $("reviewOnly").classList.add("on");
+  closeModal(); buildDeck();
+}
+function copyReviewList(){
+  const list=loadReviewLog();
+  const text=[...list].reverse().map(r=>`${r.en}  ${r.zh||""} （${r.grade} · ${r.unit||""}）`).join("\n");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(()=>alert("复习清单已复制")).catch(()=>alert("复制失败，请长按文本手动复制"));
+  } else alert("当前浏览器不支持自动复制");
+}
+function clearReviewLog(){
+  openModal({
+    title:"清除复习记录",
+    body:"确定要清空全部复习记录吗？本册的认识/不认识标记不会被删除。",
+    actions:[
+      {label:"取消", cls:"cancel"},
+      {label:"继续", cls:"danger", onClick:()=>{
+        openModal({
+          title:"再次确认",
+          body:"清空后记录不可恢复，确定要全部删除吗？",
+          actions:[
+            {label:"取消", cls:"cancel"},
+            {label:"确认清空", cls:"danger", onClick:()=>{
+              LS.set(LS_REVIEW_LOG, "[]");
+              closeModal();
+              openReviewLog();
+            }}
+          ]
+        });
+      }}
+    ]
+  });
+}
 
 /* ============ 渲染单元标签 ============ */
 function renderTabs(){
@@ -2783,6 +2906,7 @@ function renderPosTabs(){
 
 /* ============ 构建词堆 ============ */
 function buildDeck(){
+  mixedMode=false; mKnown=0; mUnknown=0;
   const words = G().words;
   deck = words.map((w,i)=>i).filter(i=>{
     const w = words[i];
@@ -2886,12 +3010,13 @@ function openModal({title, body, actions=[]}){
 function closeModal(){ $("gMask").style.display = "none"; }
 $("gMask").addEventListener("click", e=>{ if(e.target===$("gMask")) closeModal(); });
 
-/* ============ 下载电脑版 ============ */
+/* ============ 下载手机 / 电脑版 ============ */
 const GH_URL = "https://github.com/cxcc012/pep7-word-cards";
+const MOBILE_URL = "https://github.com/cxcc012/pep-word-cards-html";
 $("dlPc").onclick = ()=>{
   openModal({
-    title:"下载电脑版",
-    body:"提醒：电脑版可能不是最新版本，是否继续前往下载？",
+    title:"下载手机 / 电脑版",
+    body:"如果显示无法访问，请等待一会儿，或者使用移动数据。",
     actions:[
       {label:"取消", cls:"cancel"},
       {label:"继续", cls:"start", onClick:()=>{ closeModal(); openDownloadMethods(); }}
@@ -2900,10 +3025,13 @@ $("dlPc").onclick = ()=>{
 };
 function openDownloadMethods(){
   openModal({
-    title:"选择下载方式",
-    body:'<button class="dl-method" id="ghMethod"><span><span class="dm-name">GitHub 下载</span><span class="dm-desc">跳转到 GitHub 仓库获取电脑版</span></span></button>',
+    title:"选择下载版本",
+    body:
+      '<button class="dl-method" id="mobileMethod"><span><span class="dm-name">手机版<span class="dm-tag mobile">APK 安装包</span></span><span class="dm-desc">前往 GitHub 仓库获取手机版 APK</span></span></button>'+
+      '<button class="dl-method" id="ghMethod"><span><span class="dm-name">电脑版<span class="dm-tag pc">EXE 安装包</span></span><span class="dm-desc">前往 GitHub 仓库获取电脑版安装包</span></span></button>',
     actions:[{label:"关闭", cls:"cancel"}]
   });
+  $("mobileMethod").onclick = ()=>{ window.open(MOBILE_URL, "_blank"); };
   $("ghMethod").onclick = ()=>{ window.open(GH_URL, "_blank"); };
 }
 
@@ -2925,13 +3053,14 @@ function renderCard(){
   $("done").style.display = "none";
   card.style.display = "flex";
 
-  const w = G().words[deck[pos]];
+  const {g, w} = deckEntry(pos);
   currentWord = w.en;
-  $("frontUnit").textContent = unitLabel(w.unit);
+  const unitTxt = mixedMode ? `${g.label} · ${unitLabelOf(g,w.unit)}` : unitLabel(w.unit);
+  $("frontUnit").textContent = unitTxt;
   $("frontWord").textContent = w.en;
   $("frontIpa").textContent = w.ipa;
   $("frontPos").textContent = w.pos;
-  $("backUnit").textContent = unitLabel(w.unit);
+  $("backUnit").textContent = unitTxt;
   $("backWord").textContent = w.en;
   $("backZh").textContent = w.zh;
 
@@ -2943,16 +3072,22 @@ function renderCard(){
 /* ============ 标记 ============ */
 function mark(state){
   if(deck.length===0) return;
-  const w = G().words[deck[pos]];
-  marks[w.en] = state==="known" ? "known" : "unknown";
-  saveMarks();
+  const {g, w} = deckEntry(pos);
+  if(mixedMode){
+    if(state==="known") mKnown++; else { mUnknown++; addReviewLog(w, g); }
+  } else {
+    marks[w.en] = state==="known" ? "known" : "unknown";
+    saveMarks();
+    if(state==="unknown") addReviewLog(w, g);
+  }
   updateStats();
   if(pos<deck.length-1){ next(); } else { enterDone(); }
 }
 function enterDone(){
   finished = true;
   let k=0,u=0;
-  deck.forEach(i=>{ const w=G().words[i]; if(marks[w.en]==="known")k++; else if(marks[w.en]==="unknown")u++; });
+  if(mixedMode){ k=mKnown; u=mUnknown; }
+  else deck.forEach(i=>{ const w=G().words[i]; if(marks[w.en]==="known")k++; else if(marks[w.en]==="unknown")u++; });
   $("doneTotal").textContent = deck.length;
   $("doneKnown").textContent = k;
   $("doneUnknown").textContent = u;
@@ -2974,6 +3109,12 @@ function prev(){
 }
 
 function updateStats(){
+  if(mixedMode){
+    $("statKnown").textContent = mKnown;
+    $("statUnknown").textContent = mUnknown;
+    $("statTotal").textContent = deck.length;
+    return;
+  }
   let k=0,u=0;
   const words = G().words;
   words.forEach(w=>{ if(marks[w.en]==="known")k++; else if(marks[w.en]==="unknown")u++; });
@@ -3011,6 +3152,7 @@ $("reviewOnly").onclick = ()=>{
   $("reviewOnly").classList.toggle("on", reviewOnly);
   buildDeck();
 };
+$("reviewLog").onclick = openReviewLog;
 
 $("reset").onclick = ()=>{
   openModal({
@@ -3209,6 +3351,7 @@ function enterGrade(key){
   }
 }
 function goHome(){
+  mixedMode=false; mKnown=0; mUnknown=0;
   $("deckView").style.display = "none";
   $("gradeView").style.display = "block";
 }

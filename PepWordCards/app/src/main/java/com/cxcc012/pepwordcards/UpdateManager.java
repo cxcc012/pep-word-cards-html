@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 
 final class UpdateManager {
     private static final String UPDATE_URL =
-            "https://raw.githubusercontent.com/cxcc012/pep-word-cards-html/main/update.json";
+            "https://raw.githubusercontent.com/cxcc012/pep-word-cards-html/main/update-stable.json";
     private static final String DOWNLOAD_URL_PREFIX =
             "https://github.com/cxcc012/pep-word-cards-html/releases/download/";
     private static final String PREFS = "app_update";
