@@ -4,13 +4,13 @@
 
 ## 下载 Android APK
 
-**[点击直接下载 PepWordCards-Android7.apk](https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.5.0/PepWordCards-Android7.apk)**
+**[点击直接下载 PepWordCards-Android7.apk](https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.6.0/PepWordCards-Android7.apk)**
 
-最低支持 Android 7.0（API 24），已内置 1631 个单词的 MP3 发音，断网也可朗读。也可以前往 [v1.5.0 发布页面](https://github.com/cxcc012/pep-word-cards-html/releases/tag/v1.5.0) 下载。
+最低支持 Android 7.0（API 24），已内置 1631 个单词的 MP3 发音，断网也可朗读。也可以前往 [v1.6.0 发布页面](https://github.com/cxcc012/pep-word-cards-html/releases/tag/v1.6.0) 下载。
 
-右下角提供“检查更新”按钮：有新版本时弹窗提示并可自动下载安装；没有新版本时提示“已是最新版本”。
+右下角提供“检查更新”按钮：有新版本时弹窗提示并可自动下载安装，下载过程中显示进度条、实时速度与剩余时间；没有新版本时提示“已是最新版本”。
 
-注意：v1.5.0 更换了固定签名，从 v1.4.0 及更早版本升级需先卸载再安装（卸载会清除本地学习记录）。v1.5.0 起使用独立更新通道 `update-v2.json`，后续版本可正常自动更新。
+注意：v1.6.0 更换了固定签名，从 v1.5.0 及更早版本升级需先卸载再安装（卸载会清除本地学习记录）。v1.6.0 起使用稳定的固定签名，后续版本可正常自动更新，无需再重装。
 
 - 在线版：https://dcnv0wzwfi7u.doubao.link/app/app_17ke9m8w19e
 - 多文件版入口为 index.html，各年级为独立卡片页。
