@@ -2,14 +2,10 @@ package com.cxcc012.pepwordcards;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.DownloadManager;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.database.Cursor;
 import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
@@ -21,13 +17,13 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -47,9 +43,7 @@ final class UpdateManager {
     private static final String PREFS = "app_update";
     private static final String KEY_AUTO_CHECK = "auto_check";
     private static final String APK_MIME = "application/vnd.android.package-archive";
-    private static final int POLL_INTERVAL_MS = 400;
-    // 前 3 秒展示系统下载的真实进度，之后停在 99%，等下载完成再跳到 100%
-    private static final long REAL_PROGRESS_WINDOW_MS = 3000L;
+    private static final int PROGRESS_INTERVAL_MS = 300;
 
     private final Activity activity;
     private final SharedPreferences preferences;
@@ -58,33 +52,30 @@ final class UpdateManager {
 
     private boolean checking;
     private AlertDialog updateDialog;
+
+    // 下载计数由后台线程写、主线程读
+    private volatile boolean downloading;
+    private volatile boolean cancelRequested;
+    private volatile long downloadedBytes;
+    private volatile long totalBytes;
+    private volatile int currentMirror;
+
     private AlertDialog progressDialog;
     private ProgressBar progressBar;
     private TextView progressText;
-
-    // 下载状态：全部由主线程读写，保证只有一条进度写入路径
-    private boolean downloading;
-    private long downloadSessionId;
-    private long downloadId = -1L;
-    private long downloadStartedAt;
     private long maxBytesSeen;
     private long lastSampleBytes;
     private long lastSampleTime;
     private float smoothedSpeedBps;
-    private int shownPercent;
-    private List<String> mirrors = new ArrayList<>();
-    private int mirrorIndex;
-    private ReleaseInfo pendingRelease;
-    private BroadcastReceiver downloadReceiver;
+    private ReleaseInfo activeRelease;
 
-    private final Runnable progressPoller = new Runnable() {
+    // 唯一进度刷新入口，且只在弹窗仍展示时写 UI，避免空指针崩溃
+    private final Runnable progressTicker = new Runnable() {
         @Override
         public void run() {
             if (!downloading) return;
-            pollDownload();
-            if (downloading) {
-                uiHandler.postDelayed(this, POLL_INTERVAL_MS);
-            }
+            renderProgress();
+            uiHandler.postDelayed(this, PROGRESS_INTERVAL_MS);
         }
     };
 
@@ -136,13 +127,13 @@ final class UpdateManager {
     }
 
     void onResume() {
-        // 下载交给系统下载管理器，完成时由广播接收器拉起安装，无需在此恢复
+        // 下载在应用内进行，完成后直接拉起安装，无需在此恢复
     }
 
     void destroy() {
         downloading = false;
+        cancelRequested = true;
         uiHandler.removeCallbacksAndMessages(null);
-        unregisterDownloadReceiver();
         dismissProgressDialog();
         if (updateDialog != null) {
             updateDialog.dismiss();
@@ -266,27 +257,19 @@ final class UpdateManager {
         applyRoundedWindow(updateDialog);
     }
 
-    /**
-     * 用系统下载管理器下载更新包。
-     * 进度显示规则：前 3 秒跟随真实下载进度，之后停在 99%，下载完成时直接跳到 100%。
-     */
     private void startDownload(final ReleaseInfo release) {
         if (downloading) return;
-        pendingRelease = release;
-        mirrors = release.apkUrls;
-        mirrorIndex = 0;
+        activeRelease = release;
 
         File target = getApkFile(release.versionCode);
         if (target.isFile() && target.length() > 0) {
-            // 安装包已下载好：进度条直接拉满并立即安装
-            downloading = true;
+            // 安装包已经下载过，直接进入安装
             showProgressDialog();
-            progressBar.setProgress(100);
-            progressText.setText("100%  安装包已下载完成，正在打开安装界面…");
+            setProgressTextSafely("100%  安装包已下载完成，正在打开安装界面…");
+            setProgressSafely(100);
             uiHandler.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    downloading = false;
                     dismissProgressDialog();
                     installApk(getApkFile(release.versionCode));
                 }
@@ -295,76 +278,163 @@ final class UpdateManager {
         }
 
         downloading = true;
-        downloadSessionId++;
-        downloadStartedAt = SystemClock.elapsedRealtime();
+        cancelRequested = false;
+        downloadedBytes = 0L;
+        totalBytes = 0L;
         maxBytesSeen = 0L;
         lastSampleBytes = 0L;
-        lastSampleTime = downloadStartedAt;
+        lastSampleTime = SystemClock.elapsedRealtime();
         smoothedSpeedBps = 0f;
-        shownPercent = 0;
-        downloadId = -1L;
+        currentMirror = 0;
 
         showProgressDialog();
-        registerDownloadReceiver();
-        if (!enqueueMirror()) {
-            failDownload();
-            return;
-        }
-        uiHandler.removeCallbacks(progressPoller);
-        uiHandler.post(progressPoller);
+        uiHandler.removeCallbacks(progressTicker);
+        uiHandler.post(progressTicker);
+
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean success = downloadAllMirrors(release);
+                final boolean ok = success;
+                uiHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        downloading = false;
+                        uiHandler.removeCallbacks(progressTicker);
+                        if (ok) {
+                            setProgressSafely(100);
+                            setProgressTextSafely("100%  下载完成，正在打开安装界面…");
+                            uiHandler.postDelayed(new Runnable() {
+                                @Override
+                                public void run() {
+                                    dismissProgressDialog();
+                                    installApk(getApkFile(release.versionCode));
+                                }
+                            }, 250);
+                        } else if (!cancelRequested) {
+                            dismissProgressDialog();
+                            Toast.makeText(activity, "更新包下载失败，请检查网络后重试",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        });
     }
 
-    private boolean enqueueMirror() {
-        if (mirrorIndex >= mirrors.size()) return false;
-        String url = mirrors.get(mirrorIndex);
+    /**
+     * 按顺序尝试国内源与 GitHub 源，任一成功即完成。
+     */
+    private boolean downloadAllMirrors(ReleaseInfo release) {
+        for (int i = 0; i < release.apkUrls.size(); i++) {
+            if (cancelRequested) return false;
+            currentMirror = i;
+            if (downloadFrom(release.apkUrls.get(i), release.versionCode)) return true;
+            if (cancelRequested) return false;
+            downloadedBytes = 0L;
+            totalBytes = 0L;
+            maxBytesSeen = 0L;
+            lastSampleBytes = 0L;
+            lastSampleTime = SystemClock.elapsedRealtime();
+            smoothedSpeedBps = 0f;
+        }
+        return false;
+    }
+
+    /**
+     * 应用内下载：直接读 HTTP 流写文件，进度就是真实写入字节，不依赖系统下载管理器。
+     */
+    private boolean downloadFrom(String apkUrl, int versionCode) {
+        File apkFile = getApkFile(versionCode);
+        File parent = apkFile.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) return false;
+        if (apkFile.exists() && !apkFile.delete()) return false;
+
+        HttpURLConnection connection = null;
+        InputStream input = null;
+        FileOutputStream output = null;
         try {
-            DownloadManager manager = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
-            if (manager == null) return false;
-            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-            request.setTitle("PepWordCards 更新包");
-            request.setDescription("正在下载 " + pendingRelease.versionName);
-            request.setMimeType(APK_MIME);
-            request.setNotificationVisibility(
-                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            request.setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS,
-                    apkFileName(pendingRelease.versionCode));
-            downloadId = manager.enqueue(request);
+            connection = (HttpURLConnection) new URL(apkUrl).openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setUseCaches(false);
+            connection.setRequestProperty("User-Agent", "PepWordCards-Android-Updater");
+            connection.setRequestProperty("Accept", "*/*");
+            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) return false;
+
+            long length = -1L;
+            String header = connection.getHeaderField("Content-Length");
+            if (header != null) {
+                try {
+                    length = Long.parseLong(header.trim());
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            totalBytes = length;
+
+            input = connection.getInputStream();
+            output = new FileOutputStream(apkFile);
+            byte[] buffer = new byte[64 * 1024];
+            long written = 0L;
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (cancelRequested) break;
+                output.write(buffer, 0, count);
+                written += count;
+                downloadedBytes = written;
+            }
+            output.flush();
+
+            if (cancelRequested) {
+                deleteQuietly(apkFile);
+                return false;
+            }
+            if (length > 0 && written != length) {
+                deleteQuietly(apkFile);
+                return false;
+            }
+            if (written <= 0 || apkFile.length() <= 0) {
+                deleteQuietly(apkFile);
+                return false;
+            }
+            downloadedBytes = written;
+            totalBytes = written;
             return true;
         } catch (Exception e) {
+            deleteQuietly(apkFile);
             return false;
-        }
-    }
-
-    private void pollDownload() {
-        if (downloadId < 0) return;
-        DownloadManager manager = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
-        if (manager == null) return;
-        Cursor cursor = null;
-        try {
-            cursor = manager.query(new DownloadManager.Query().setFilterById(downloadId));
-            if (cursor == null || !cursor.moveToFirst()) return;
-            int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-            long done = cursor.getLong(
-                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
-            long total = cursor.getLong(
-                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
-
-            if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                completeDownload();
-            } else if (status == DownloadManager.STATUS_FAILED) {
-                retryOrFail();
-            } else {
-                renderProgress(done, total);
-            }
-        } catch (Exception ignored) {
         } finally {
-            if (cursor != null) cursor.close();
+            if (output != null) {
+                try {
+                    output.close();
+                } catch (Exception ignored) {
+                }
+            }
+            if (input != null) {
+                try {
+                    input.close();
+                } catch (Exception ignored) {
+                }
+            }
+            if (connection != null) connection.disconnect();
         }
     }
 
-    private void renderProgress(long done, long total) {
+    private static void deleteQuietly(File file) {
+        try {
+            if (file.exists()) file.delete();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void renderProgress() {
+        if (progressBar == null && progressText == null) return;
+
+        long done = downloadedBytes;
         if (done > maxBytesSeen) maxBytesSeen = done;
         long shown = maxBytesSeen;
+        long total = totalBytes;
 
         long now = SystemClock.elapsedRealtime();
         long dt = now - lastSampleTime;
@@ -373,99 +443,30 @@ final class UpdateManager {
             if (instant < 0f) instant = 0f;
             smoothedSpeedBps = smoothedSpeedBps == 0f
                     ? instant
-                    : smoothedSpeedBps * 0.6f + instant * 0.4f;
+                    : smoothedSpeedBps * 0.55f + instant * 0.45f;
             lastSampleBytes = shown;
             lastSampleTime = now;
         }
 
-        long elapsed = now - downloadStartedAt;
-        int percent;
-        if (elapsed < REAL_PROGRESS_WINDOW_MS) {
-            percent = total > 0 ? (int) (shown * 100L / total) : 0;
-        } else {
-            percent = 99;
-        }
+        int percent = total > 0 ? (int) (shown * 100L / total) : 0;
         if (percent > 99) percent = 99;
-        if (percent < shownPercent) percent = shownPercent;
-        shownPercent = percent;
+        setProgressSafely(percent);
 
-        progressBar.setProgress(percent);
         String downloaded = String.format(Locale.US, "%.2f", shown / 1048576f);
         String speed = smoothedSpeedBps > 0f
                 ? String.format(Locale.US, "%.1f MB/s", smoothedSpeedBps / 1048576f)
                 : "--";
         String tail;
-        if (elapsed < REAL_PROGRESS_WINDOW_MS && total > 0 && smoothedSpeedBps > 0f && total > shown) {
+        if (smoothedSpeedBps > 0f && total > shown) {
             tail = "剩余 " + formatDuration((long) ((total - shown) / smoothedSpeedBps));
         } else {
-            tail = "即将完成，下载好后会自动安装";
+            tail = "计算中…";
         }
         String totalMb = total > 0
                 ? String.format(Locale.US, "%.2f MB", total / 1048576f)
                 : "获取中";
-        progressText.setText(percent + "%  ·  已下载 " + downloaded + " MB / " + totalMb
+        setProgressTextSafely(percent + "%  ·  已下载 " + downloaded + " MB / " + totalMb
                 + "\n速度 " + speed + "  ·  " + tail);
-    }
-
-    private void completeDownload() {
-        downloading = false;
-        uiHandler.removeCallbacks(progressPoller);
-        unregisterDownloadReceiver();
-        File apk = getApkFile(pendingRelease.versionCode);
-        progressBar.setProgress(100);
-        progressText.setText("100%  下载完成，正在打开安装界面…");
-        uiHandler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                dismissProgressDialog();
-                installApk(getApkFile(pendingRelease.versionCode));
-            }
-        }, 300);
-        if (!apk.isFile() || apk.length() == 0) {
-            dismissProgressDialog();
-            Toast.makeText(activity, "更新包下载失败，请检查网络后重试", Toast.LENGTH_LONG).show();
-        }
-    }
-
-    private void retryOrFail() {
-        mirrorIndex++;
-        if (enqueueMirror()) return;
-        failDownload();
-    }
-
-    private void failDownload() {
-        downloading = false;
-        uiHandler.removeCallbacks(progressPoller);
-        unregisterDownloadReceiver();
-        dismissProgressDialog();
-        Toast.makeText(activity, "更新包下载失败，请检查网络后重试", Toast.LENGTH_LONG).show();
-    }
-
-    private void registerDownloadReceiver() {
-        unregisterDownloadReceiver();
-        downloadReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
-                if (id == downloadId && downloading) pollDownload();
-            }
-        };
-        try {
-            ContextCompat.registerReceiver(activity, downloadReceiver,
-                    new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-                    ContextCompat.RECEIVER_EXPORTED);
-        } catch (Exception ignored) {
-        }
-    }
-
-    private void unregisterDownloadReceiver() {
-        if (downloadReceiver != null) {
-            try {
-                activity.unregisterReceiver(downloadReceiver);
-            } catch (Exception ignored) {
-            }
-            downloadReceiver = null;
-        }
     }
 
     private static String formatDuration(long sec) {
@@ -478,6 +479,24 @@ final class UpdateManager {
         return h + " 时 " + m + " 分";
     }
 
+    private void setProgressSafely(int value) {
+        ProgressBar bar = progressBar;
+        if (bar == null) return;
+        try {
+            bar.setProgress(value);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void setProgressTextSafely(String text) {
+        TextView view = progressText;
+        if (view == null) return;
+        try {
+            view.setText(text);
+        } catch (Exception ignored) {
+        }
+    }
+
     private void showProgressDialog() {
         if (activity.isFinishing() || activity.isDestroyed()) return;
 
@@ -487,7 +506,7 @@ final class UpdateManager {
         layout.setPadding(pad, pad, pad, pad);
 
         progressText = new TextView(activity);
-        progressText.setText("0%  正在准备下载…");
+        progressText.setText("0%  正在连接下载服务器…");
         layout.addView(progressText, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
@@ -508,7 +527,7 @@ final class UpdateManager {
                 .setNegativeButton("后台下载", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        // 只关弹窗，系统下载继续；下载完成后广播会直接拉起安装
+                        // 只关弹窗，下载继续；下载完成后仍会自动打开安装界面
                         progressBar = null;
                         progressText = null;
                         progressDialog = null;
@@ -544,10 +563,13 @@ final class UpdateManager {
     }
 
     /**
-     * 下载完成后直接拉起系统安装器，不做权限提示或二次确认。
+     * 下载完成后直接拉起系统安装器。
      */
     private void installApk(File apkFile) {
-        if (apkFile == null || !apkFile.isFile() || apkFile.length() == 0) return;
+        if (apkFile == null || !apkFile.isFile() || apkFile.length() == 0) {
+            Toast.makeText(activity, "安装包不存在，请重新下载", Toast.LENGTH_LONG).show();
+            return;
+        }
         try {
             Uri apkUri = FileProvider.getUriForFile(
                     activity, activity.getPackageName() + ".updates", apkFile);
