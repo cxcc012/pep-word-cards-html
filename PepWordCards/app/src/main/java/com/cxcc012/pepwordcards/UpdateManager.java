@@ -35,6 +35,8 @@ final class UpdateManager {
             "https://37p7p8zqcrvgy7lqiis.traesite.cn/update-v2.json";
     private static final String DOWNLOAD_URL_PREFIX =
             "https://github.com/cxcc012/pep-word-cards-html/releases/download/";
+    private static final String DOMESTIC_URL_PREFIX =
+            "https://37p7p8zqcrvgy7lqiis.traesite.cn/";
     private static final String PREFS = "app_update";
     private static final String KEY_AUTO_CHECK = "auto_check";
     private static final String APK_NAME = "PepWordCards-update.apk";
@@ -209,18 +211,27 @@ final class UpdateManager {
             }
 
             JSONObject object = new JSONObject(json);
-            String apkUrl = object.getString("apkUrl");
-            if (!apkUrl.startsWith(DOWNLOAD_URL_PREFIX)) return null;
+            java.util.List<String> mirrors = new java.util.ArrayList<>();
+            String domestic = object.optString("apkUrlCn", "");
+            if (isTrustedApkUrl(domestic)) mirrors.add(domestic);
+            String apkUrl = object.optString("apkUrl", "");
+            if (isTrustedApkUrl(apkUrl) && !mirrors.contains(apkUrl)) mirrors.add(apkUrl);
+            if (mirrors.isEmpty()) return null;
             return new ReleaseInfo(
                     object.getInt("versionCode"),
                     object.getString("versionName"),
-                    apkUrl,
+                    mirrors,
                     object.optString("notes", "修复问题并改进使用体验。"));
         } catch (Exception ignored) {
             return null;
         } finally {
             if (connection != null) connection.disconnect();
         }
+    }
+
+    private static boolean isTrustedApkUrl(String url) {
+        if (url == null) return false;
+        return url.startsWith(DOWNLOAD_URL_PREFIX) || url.startsWith(DOMESTIC_URL_PREFIX);
     }
 
     private void showUpdateDialog(final ReleaseInfo release) {
@@ -265,7 +276,7 @@ final class UpdateManager {
         executor.execute(new Runnable() {
             @Override
             public void run() {
-                boolean success = downloadApk(release.apkUrl);
+                boolean success = downloadApk(release.apkUrls);
                 final boolean result = success;
                 uiHandler.post(new Runnable() {
                     @Override
@@ -288,10 +299,29 @@ final class UpdateManager {
     }
 
     /**
+     * 依次尝试各个下载源（国内优先，GitHub 兜底）。任一源成功即返回 true。
+     */
+    private boolean downloadApk(java.util.List<String> urls) {
+        for (String url : urls) {
+            if (cancelRequested) return false;
+            if (downloadFrom(url)) return true;
+            if (cancelRequested) return false;
+            // 换下一个源前重置进度计数，避免沿用失败源的字节数
+            downloadedBytes = 0L;
+            totalBytes = 0L;
+            maxBytesSeen = 0L;
+            lastSampleBytes = 0L;
+            lastSampleTime = SystemClock.elapsedRealtime();
+            smoothedSpeedBps = 0f;
+        }
+        return false;
+    }
+
+    /**
      * 后台线程下载。用 HttpURLConnection 自己读写字节，进度直接来自实际写入量，
      * 不依赖系统下载管理器（部分国产系统上其进度长期为 0，导致进度条卡住不动）。
      */
-    private boolean downloadApk(String apkUrl) {
+    private boolean downloadFrom(String apkUrl) {
         File apkFile = getApkFile();
         File parent = apkFile.getParentFile();
         if (parent != null && !parent.exists() && !parent.mkdirs()) return false;
@@ -506,13 +536,13 @@ final class UpdateManager {
     private static final class ReleaseInfo {
         final int versionCode;
         final String versionName;
-        final String apkUrl;
+        final java.util.List<String> apkUrls;
         final String notes;
 
-        ReleaseInfo(int versionCode, String versionName, String apkUrl, String notes) {
+        ReleaseInfo(int versionCode, String versionName, java.util.List<String> apkUrls, String notes) {
             this.versionCode = versionCode;
             this.versionName = versionName;
-            this.apkUrl = apkUrl;
+            this.apkUrls = apkUrls;
             this.notes = notes;
         }
     }
