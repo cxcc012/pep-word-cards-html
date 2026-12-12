@@ -13,7 +13,13 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
@@ -37,6 +43,7 @@ final class UpdateManager {
     private static final String KEY_DOWNLOAD_ID = "download_id";
     private static final String APK_NAME = "PepWordCards-update.apk";
     private static final String APK_MIME = "application/vnd.android.package-archive";
+    private static final int PROGRESS_INTERVAL_MS = 500;
 
     private final Activity activity;
     private final DownloadManager downloadManager;
@@ -48,6 +55,29 @@ final class UpdateManager {
     private boolean waitingForInstallPermission;
     private boolean checking;
     private AlertDialog updateDialog;
+
+    // 下载进度相关（单写入口 + session 守卫，防止进度条“蹦迪”）
+    private AlertDialog progressDialog;
+    private ProgressBar progressBar;
+    private TextView progressText;
+    private Handler progressHandler;
+    private long trackedDownloadId = -1L;   // 当前正在追踪的下载 session，旧 session 的回调一律忽略
+    private long maxBytesSeen = 0L;          // 本 session 内已见到的最大字节数，显示值只增不减
+    private long lastSampleBytes = 0L;       // 上一次采样时的字节数，用于算速度
+    private long lastSampleTime = 0L;        // 上一次采样的时刻（elapsedRealtime）
+    private float smoothedSpeedBps = 0f;     // 平滑后的下载速度（字节/秒）
+
+    // 唯一的进度写入口，所有 UI 更新都从这里走（用 this 重投递，便于 removeCallbacks）
+    private final Runnable progressRunnable = new Runnable() {
+        @Override
+        public void run() {
+            // session 守卫：旧 session 或已停止的回调一律忽略
+            if (trackedDownloadId == -1L || progressHandler == null) return;
+            if (updateProgressOnce()) {
+                progressHandler.postDelayed(this, PROGRESS_INTERVAL_MS);
+            }
+        }
+    };
 
     private final BroadcastReceiver downloadReceiver = new BroadcastReceiver() {
         @Override
@@ -106,6 +136,12 @@ final class UpdateManager {
     }
 
     void destroy() {
+        trackedDownloadId = -1L;
+        dismissProgressDialog();
+        if (progressHandler != null) {
+            progressHandler.removeCallbacksAndMessages(null);
+            progressHandler = null;
+        }
         if (updateDialog != null) {
             updateDialog.dismiss();
             updateDialog = null;
@@ -247,10 +283,180 @@ final class UpdateManager {
             long downloadId = downloadManager.enqueue(request);
             preferences.edit().putLong(KEY_DOWNLOAD_ID, downloadId).apply();
             installStarted = false;
-            Toast.makeText(activity, "更新包已开始后台下载", Toast.LENGTH_LONG).show();
+            showProgressDialog(downloadId);
         } catch (Exception e) {
             Toast.makeText(activity, "下载启动失败，请稍后重试", Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void showProgressDialog(long downloadId) {
+        if (activity.isFinishing() || activity.isDestroyed()) return;
+        // 新 session：重置所有追踪状态（旧 session 的回调会因 trackedDownloadId 不再匹配而被忽略）
+        trackedDownloadId = downloadId;
+        maxBytesSeen = 0L;
+        lastSampleBytes = 0L;
+        lastSampleTime = SystemClock.elapsedRealtime();
+        smoothedSpeedBps = 0f;
+
+        LinearLayout layout = new LinearLayout(activity);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp2(20);
+        layout.setPadding(pad, pad, pad, pad);
+
+        progressText = new TextView(activity);
+        progressText.setText("正在准备下载…");
+        layout.addView(progressText, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        progressBar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setIndeterminate(false);
+        progressBar.setMax(100);
+        progressBar.setProgress(0);
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        barLp.topMargin = dp2(12);
+        layout.addView(progressBar, barLp);
+
+        dismissProgressDialog();
+        progressDialog = new AlertDialog.Builder(activity)
+                .setTitle("正在下载更新")
+                .setView(layout)
+                .setCancelable(false)
+                .setNegativeButton("后台下载", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        // 只关闭进度弹窗，下载仍由系统通知在后台继续，完成后照常安装
+                        dismissProgressDialog();
+                    }
+                })
+                .show();
+
+        if (progressHandler == null) progressHandler = new Handler(Looper.getMainLooper());
+        progressHandler.removeCallbacksAndMessages(null);
+        progressHandler.post(progressRunnable);
+    }
+
+    /**
+     * 轮询一次 DownloadManager 并刷新 UI。返回 true 表示继续轮询，false 表示已终止。
+     * 这是唯一的进度写入口：进度只增不减、且在真正成功前不会显示 100%，
+     * 避免 DownloadManager 内部重试导致进度条“先归零再上涨”的蹦迪现象。
+     */
+    private boolean updateProgressOnce() {
+        long id = trackedDownloadId;
+        if (id == -1L) return false;
+        Cursor cursor = null;
+        try {
+            cursor = downloadManager.query(new DownloadManager.Query().setFilterById(id));
+            if (cursor == null || !cursor.moveToFirst()) {
+                onProgressTerminal(false, "下载任务已丢失，请重试");
+                return false;
+            }
+            int status = cursor.getInt(
+                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+            long total = cursor.getLong(
+                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+            long soFar = cursor.getLong(
+                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+
+            // 只增不减：重试可能让 soFar 回退，但显示值保持历史最大
+            if (soFar > maxBytesSeen) maxBytesSeen = soFar;
+            long displayBytes = maxBytesSeen;
+
+            // 速度采样（约每秒一次），再做指数平滑，避免数字乱跳
+            long now = SystemClock.elapsedRealtime();
+            long dt = now - lastSampleTime;
+            if (dt >= 1000) {
+                float instant = dt > 0 ? (displayBytes - lastSampleBytes) * 1000f / dt : 0f;
+                if (instant < 0f) instant = 0f;
+                smoothedSpeedBps = smoothedSpeedBps == 0f
+                        ? instant
+                        : smoothedSpeedBps * 0.6f + instant * 0.4f;
+                lastSampleBytes = displayBytes;
+                lastSampleTime = now;
+            }
+
+            if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                renderProgress(displayBytes, total > 0 ? total : displayBytes, 100);
+                onProgressTerminal(true, null);
+                return false;
+            }
+            if (status == DownloadManager.STATUS_FAILED) {
+                onProgressTerminal(false, "更新包下载失败，请检查网络后重试");
+                return false;
+            }
+            int percent = total > 0 ? (int) (displayBytes * 100L / total) : 0;
+            if (percent > 99) percent = 99; // 成功前不显示 100%，防止“假完成”
+            renderProgress(displayBytes, total, percent);
+            return true;
+        } catch (Exception ignored) {
+            // 查询瞬时异常，继续轮询
+            return true;
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+    }
+
+    private void renderProgress(long done, long total, int percent) {
+        if (progressBar != null) progressBar.setProgress(percent);
+        if (progressText == null) return;
+        String doneMb = String.format("%.2f", done / 1048576f);
+        String text;
+        if (total > 0) {
+            String totalMb = String.format("%.2f", total / 1048576f);
+            String speed = smoothedSpeedBps > 0f
+                    ? String.format("%.1f", smoothedSpeedBps / 1048576f) + " MB/s"
+                    : "--";
+            long etaSec = -1L;
+            if (smoothedSpeedBps > 0f && total > done) {
+                etaSec = (long) ((total - done) / smoothedSpeedBps);
+            }
+            String eta = etaSec >= 0 ? formatDuration(etaSec) : "--";
+            text = percent + "%  已下载 " + doneMb + " / " + totalMb + " MB"
+                    + "\n速度 " + speed + "  ·  剩余 " + eta;
+        } else {
+            text = "已下载 " + doneMb + " MB（正在获取文件大小…）";
+        }
+        progressText.setText(text);
+    }
+
+    private static String formatDuration(long sec) {
+        if (sec < 0) sec = 0;
+        if (sec < 60) return sec + " 秒";
+        long m = sec / 60, s = sec % 60;
+        if (m < 60) return m + " 分 " + s + " 秒";
+        long h = m / 60;
+        m = m % 60;
+        return h + " 时 " + m + " 分";
+    }
+
+    private void onProgressTerminal(boolean success, String errorMsg) {
+        trackedDownloadId = -1L;
+        if (progressHandler != null) progressHandler.removeCallbacksAndMessages(null);
+        dismissProgressDialog();
+        if (success) {
+            installStarted = false;
+            installIfReady();
+        } else if (errorMsg != null) {
+            clearPendingDownload();
+            Toast.makeText(activity, errorMsg, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void dismissProgressDialog() {
+        if (progressHandler != null) progressHandler.removeCallbacksAndMessages(null);
+        if (progressDialog != null) {
+            try {
+                progressDialog.dismiss();
+            } catch (Exception ignored) {
+            }
+            progressDialog = null;
+        }
+        progressBar = null;
+        progressText = null;
+    }
+
+    private int dp2(int value) {
+        return Math.round(value * activity.getResources().getDisplayMetrics().density);
     }
 
     private void installIfReady() {
