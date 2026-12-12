@@ -1,7 +1,7 @@
 {
-  "versionCode": 12,
-  "versionName": "1.11.0",
-  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.0/PepWordCards-Android7.apk",
+  "versionCode": 13,
+  "versionName": "1.11.1",
+  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.1/PepWordCards-Android7.apk",
   "apkUrlCn": "https://37p7p8zqcrvgy7lqiis.traesite.cn/PepWordCards-Android7.apk",
-  "notes": "新增单词卡片风格图标；弹窗改为圆角、设置按钮更小巧；下载改回系统下载器，已完成时进度直接拉满，下载中前 3 秒显示真实进度、随后停在 99%，下载完成直接安装；同步最新教材页面。"
+  "notes": "更新机制测试版：用于验证 v1.11.0 能否检测并覆盖安装更新；安装包与 v1.11.0 使用同一密钥，可直接覆盖安装，不影响本地记录。"
 }
