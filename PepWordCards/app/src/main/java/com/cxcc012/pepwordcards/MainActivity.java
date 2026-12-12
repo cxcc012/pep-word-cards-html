@@ -40,6 +40,8 @@ public class MainActivity extends Activity {
     private static final String AUDIO_DIR = "audio/";
     private static final String REPOSITORY_URL =
             "https://github.com/cxcc012/pep-word-cards-html";
+    private static final String DOMESTIC_PAGE_URL =
+            "https://37p7p8zqcrvgy7lqiis.traesite.cn/";
 
     private static final int BUTTON_MARGIN_DP = 16;
 
@@ -212,6 +214,22 @@ public class MainActivity extends Activity {
         content.addView(repositoryLink, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        TextView domesticPage = new TextView(this);
+        domesticPage.setText("访问国内下载页");
+        domesticPage.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        domesticPage.setTextColor(Color.parseColor("#2F6FED"));
+        domesticPage.setPadding(0, dp(16), 0, dp(16));
+        content.addView(domesticPage, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView installPermission = new TextView(this);
+        installPermission.setText("安装应用权限");
+        installPermission.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        installPermission.setTextColor(Color.parseColor("#2F6FED"));
+        installPermission.setPadding(0, dp(16), 0, dp(16));
+        content.addView(installPermission, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         final AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("设置")
                 .setView(content)
@@ -228,6 +246,18 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 openExternal(Uri.parse(REPOSITORY_URL));
+            }
+        });
+        domesticPage.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openExternal(Uri.parse(DOMESTIC_PAGE_URL));
+            }
+        });
+        installPermission.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                updateManager.openInstallPermissionSettings();
             }
         });
     }

@@ -1,6 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "1.8.0",
-  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.8.0/PepWordCards-Android7.apk",
-  "notes": "右下角改为圆形设置按钮；新增自动检查更新开关、手动检查更新和 GitHub 仓库入口。"
+  "versionCode": 10,
+  "versionName": "1.9.0",
+  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.9.0/PepWordCards-Android7.apk",
+  "notes": "修复下载进度条卡住不动的问题；下载完成后直接打开安装界面；设置中新增国内下载页与安装应用权限入口。"
 }
