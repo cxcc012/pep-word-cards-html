@@ -1,7 +1,7 @@
 {
-  "versionCode": 14,
-  "versionName": "1.11.2",
-  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.2/PepWordCards-Android7.apk",
+  "versionCode": 15,
+  "versionName": "1.11.3",
+  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.3/PepWordCards-Android7.apk",
   "apkUrlCn": "https://37p7p8zqcrvgy7lqiis.traesite.cn/PepWordCards-Android7.apk",
-  "notes": "修复点击“立即更新”偶发闪退；下载进度改为真实进度，不再停在 0% 或固定 99%；下载完成后自动打开安装包。"
+  "notes": "更新测试版：用于验证 v1.11.2 检查更新、真实进度下载与自动打开安装包的完整流程。"
 }
