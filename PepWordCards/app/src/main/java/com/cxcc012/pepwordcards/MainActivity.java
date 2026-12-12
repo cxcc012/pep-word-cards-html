@@ -2,6 +2,7 @@ package com.cxcc012.pepwordcards;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
@@ -15,6 +16,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -35,11 +38,13 @@ import java.util.Map;
 public class MainActivity extends Activity {
     private static final String AUDIO_HOST = "dict.youdao.com";
     private static final String AUDIO_DIR = "audio/";
+    private static final String REPOSITORY_URL =
+            "https://github.com/cxcc012/pep-word-cards-html";
 
     private static final int BUTTON_MARGIN_DP = 16;
 
     private WebView webView;
-    private TextView checkUpdateButton;
+    private TextView settingsButton;
     private UpdateManager updateManager;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -53,14 +58,12 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        checkUpdateButton = createCheckUpdateButton();
-        FrameLayout.LayoutParams buttonParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
+        settingsButton = createSettingsButton();
+        FrameLayout.LayoutParams buttonParams = new FrameLayout.LayoutParams(dp(56), dp(56));
         buttonParams.gravity = Gravity.BOTTOM | Gravity.END;
         int margin = dp(BUTTON_MARGIN_DP);
         buttonParams.setMargins(margin, margin, margin, margin);
-        rootView.addView(checkUpdateButton, buttonParams);
+        rootView.addView(settingsButton, buttonParams);
 
         setContentView(rootView);
 
@@ -135,12 +138,12 @@ public class MainActivity extends Activity {
                             insets.getSystemWindowInsetTop(),
                             insets.getSystemWindowInsetRight(),
                             insets.getSystemWindowInsetBottom());
-                    if (checkUpdateButton != null) {
-                        ViewGroup.LayoutParams params = checkUpdateButton.getLayoutParams();
+                    if (settingsButton != null) {
+                        ViewGroup.LayoutParams params = settingsButton.getLayoutParams();
                         if (params instanceof FrameLayout.LayoutParams) {
                             ((FrameLayout.LayoutParams) params).bottomMargin =
                                     dp(BUTTON_MARGIN_DP) + insets.getSystemWindowInsetBottom();
-                            checkUpdateButton.setLayoutParams(params);
+                            settingsButton.setLayoutParams(params);
                         }
                     }
                     return insets;
@@ -153,29 +156,80 @@ public class MainActivity extends Activity {
         }
 
         updateManager = new UpdateManager(this);
-        checkUpdateButton.setOnClickListener(new View.OnClickListener() {
+        settingsButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                updateManager.checkManually();
+                showSettingsDialog();
             }
         });
         updateManager.start();
     }
 
-    private TextView createCheckUpdateButton() {
+    private TextView createSettingsButton() {
         TextView button = new TextView(this);
-        button.setText("检查更新");
-        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        button.setText("设置");
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         button.setTextColor(Color.WHITE);
         button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(14), dp(8), dp(14), dp(8));
-        button.setContentDescription("检查更新");
+        button.setContentDescription("设置");
         GradientDrawable background = new GradientDrawable();
+        background.setShape(GradientDrawable.OVAL);
         background.setColor(Color.parseColor("#2F6FED"));
-        background.setCornerRadius(dp(20));
         button.setBackground(background);
         button.setElevation(dp(4));
         return button;
+    }
+
+    private void showSettingsDialog() {
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int horizontalPadding = dp(20);
+        content.setPadding(horizontalPadding, dp(8), horizontalPadding, 0);
+
+        Switch autoCheckSwitch = new Switch(this);
+        autoCheckSwitch.setText("自动检查更新");
+        autoCheckSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        autoCheckSwitch.setChecked(updateManager.isAutoCheckEnabled());
+        autoCheckSwitch.setPadding(0, dp(12), 0, dp(12));
+        content.addView(autoCheckSwitch, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        autoCheckSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+                updateManager.setAutoCheckEnabled(isChecked));
+
+        TextView manualCheck = new TextView(this);
+        manualCheck.setText("手动检查更新");
+        manualCheck.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        manualCheck.setTextColor(Color.parseColor("#2F6FED"));
+        manualCheck.setPadding(0, dp(16), 0, dp(16));
+        content.addView(manualCheck, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView repositoryLink = new TextView(this);
+        repositoryLink.setText("访问 GitHub 仓库");
+        repositoryLink.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        repositoryLink.setTextColor(Color.parseColor("#2F6FED"));
+        repositoryLink.setPadding(0, dp(16), 0, dp(16));
+        content.addView(repositoryLink, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("设置")
+                .setView(content)
+                .setPositiveButton("完成", null)
+                .show();
+        manualCheck.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                updateManager.checkManually();
+            }
+        });
+        repositoryLink.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openExternal(Uri.parse(REPOSITORY_URL));
+            }
+        });
     }
 
     private int dp(int value) {

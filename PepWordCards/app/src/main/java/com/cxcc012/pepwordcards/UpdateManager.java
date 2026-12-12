@@ -41,6 +41,7 @@ final class UpdateManager {
             "https://github.com/cxcc012/pep-word-cards-html/releases/download/";
     private static final String PREFS = "app_update";
     private static final String KEY_DOWNLOAD_ID = "download_id";
+    private static final String KEY_AUTO_CHECK = "auto_check";
     private static final String APK_NAME = "PepWordCards-update.apk";
     private static final String APK_MIME = "application/vnd.android.package-archive";
     private static final int PROGRESS_INTERVAL_MS = 500;
@@ -104,7 +105,15 @@ final class UpdateManager {
             activity.registerReceiver(downloadReceiver, filter);
         }
         receiverRegistered = true;
-        check(false);
+        if (isAutoCheckEnabled()) check(false);
+    }
+
+    boolean isAutoCheckEnabled() {
+        return preferences.getBoolean(KEY_AUTO_CHECK, true);
+    }
+
+    void setAutoCheckEnabled(boolean enabled) {
+        preferences.edit().putBoolean(KEY_AUTO_CHECK, enabled).apply();
     }
 
     /**
