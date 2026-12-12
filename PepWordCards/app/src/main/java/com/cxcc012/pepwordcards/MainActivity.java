@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
         settingsButton = createSettingsButton();
-        FrameLayout.LayoutParams buttonParams = new FrameLayout.LayoutParams(dp(56), dp(56));
+        FrameLayout.LayoutParams buttonParams = new FrameLayout.LayoutParams(dp(48), dp(48));
         buttonParams.gravity = Gravity.BOTTOM | Gravity.END;
         int margin = dp(BUTTON_MARGIN_DP);
         buttonParams.setMargins(margin, margin, margin, margin);
@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
     private TextView createSettingsButton() {
         TextView button = new TextView(this);
         button.setText("设置");
-        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         button.setTextColor(Color.WHITE);
         button.setGravity(Gravity.CENTER);
         button.setContentDescription("设置");
@@ -190,7 +190,7 @@ public class MainActivity extends Activity {
 
         Switch autoCheckSwitch = new Switch(this);
         autoCheckSwitch.setText("自动检查更新");
-        autoCheckSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        autoCheckSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         autoCheckSwitch.setChecked(updateManager.isAutoCheckEnabled());
         autoCheckSwitch.setPadding(0, dp(12), 0, dp(12));
         content.addView(autoCheckSwitch, new LinearLayout.LayoutParams(
@@ -200,33 +200,33 @@ public class MainActivity extends Activity {
 
         TextView manualCheck = new TextView(this);
         manualCheck.setText("手动检查更新");
-        manualCheck.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        manualCheck.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         manualCheck.setTextColor(Color.parseColor("#2F6FED"));
-        manualCheck.setPadding(0, dp(16), 0, dp(16));
+        manualCheck.setPadding(0, dp(12), 0, dp(12));
         content.addView(manualCheck, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView repositoryLink = new TextView(this);
         repositoryLink.setText("访问 GitHub 仓库");
-        repositoryLink.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        repositoryLink.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         repositoryLink.setTextColor(Color.parseColor("#2F6FED"));
-        repositoryLink.setPadding(0, dp(16), 0, dp(16));
+        repositoryLink.setPadding(0, dp(12), 0, dp(12));
         content.addView(repositoryLink, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView domesticPage = new TextView(this);
         domesticPage.setText("访问国内下载页");
-        domesticPage.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        domesticPage.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         domesticPage.setTextColor(Color.parseColor("#2F6FED"));
-        domesticPage.setPadding(0, dp(16), 0, dp(16));
+        domesticPage.setPadding(0, dp(12), 0, dp(12));
         content.addView(domesticPage, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView installPermission = new TextView(this);
         installPermission.setText("安装应用权限");
-        installPermission.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        installPermission.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         installPermission.setTextColor(Color.parseColor("#2F6FED"));
-        installPermission.setPadding(0, dp(16), 0, dp(16));
+        installPermission.setPadding(0, dp(12), 0, dp(12));
         content.addView(installPermission, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -235,6 +235,9 @@ public class MainActivity extends Activity {
                 .setView(content)
                 .setPositiveButton("完成", null)
                 .show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(R.drawable.bg_dialog);
+        }
         manualCheck.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

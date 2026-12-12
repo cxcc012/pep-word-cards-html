@@ -99,6 +99,8 @@
   .rl-actions .dl-method{margin-top:0;padding:12px 14px;gap:10px;border-radius:14px;}
   .rl-actions .dm-name{font-size:15px;}
   .rl-actions .dm-desc{font-size:11px;margin-top:1px;}
+  .review-expand{display:flex;flex-direction:column;gap:10px;}
+  .dm-caret{font-size:12px;color:var(--muted);margin-left:4px;}
   .rl-list{display:flex;flex-direction:column;gap:10px;margin-top:4px;}
   .rl-item{border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:12px 14px;}
   .rl-en{font-size:15px;font-weight:700;}
@@ -2802,10 +2804,13 @@ function openReviewLog(){
   ).join("");
   const body =
     '<div class="rl-actions">'+
-      '<button class="dl-method" id="crossReview"><span><span class="dm-name">跨册集中复习</span><span class="dm-desc">把所有不会的词汇总成一组卡片复习</span></span></button>'+
-      '<button class="dl-method" id="gradeReview"><span><span class="dm-name">本册不会的</span><span class="dm-desc">只复习当前册里标过不认识的词</span></span></button>'+
-      '<button class="dl-method" id="copyList"><span><span class="dm-name">复制复习清单</span><span class="dm-desc">复制单词、释义、册别单元到剪贴板</span></span></button>'+
-      '<button class="dl-method" id="pickReview"><span><span class="dm-name">自选单词</span><span class="dm-desc">自己勾选本册要复习的单词</span></span></button>'+
+      '<button class="dl-method" id="reviewToggle"><span><span class="dm-name">复习方式 <span class="dm-caret" id="reviewCaret">▾</span></span><span class="dm-desc">点击展开复习选项</span></span></button>'+
+      '<div class="review-expand" id="reviewExpand" style="display:none;">'+
+        '<button class="dl-method" id="crossReview"><span><span class="dm-name">跨册集中复习</span><span class="dm-desc">把所有不会的词汇总成一组卡片复习</span></span></button>'+
+        '<button class="dl-method" id="gradeReview"><span><span class="dm-name">本册不会的</span><span class="dm-desc">只复习当前册里标过不认识的词</span></span></button>'+
+        '<button class="dl-method" id="copyList"><span><span class="dm-name">复制复习清单</span><span class="dm-desc">复制单词、释义、册别单元到剪贴板</span></span></button>'+
+        '<button class="dl-method" id="pickReview"><span><span class="dm-name">自选单词</span><span class="dm-desc">自己勾选本册要复习的单词</span></span></button>'+
+      '</div>'+
     '</div>'+
     `<div class="rl-list">${items}</div>`;
   openModal({
@@ -2820,6 +2825,12 @@ function openReviewLog(){
   $("gradeReview").onclick = startGradeReview;
   $("copyList").onclick = copyReviewList;
   $("pickReview").onclick = ()=>{ closeModal(); openPanel(); };
+  $("reviewToggle").onclick = ()=>{
+    const box=$("reviewExpand");
+    const open=box.style.display==="none";
+    box.style.display=open?"flex":"none";
+    $("reviewCaret").textContent=open?"▴":"▾";
+  };
 }
 function startCrossReview(){
   const list=loadReviewLog();
@@ -3012,7 +3023,7 @@ $("gMask").addEventListener("click", e=>{ if(e.target===$("gMask")) closeModal()
 
 /* ============ 下载手机 / 电脑版 ============ */
 const GH_URL = "https://github.com/cxcc012/pep7-word-cards";
-const MOBILE_URL = "https://github.com/cxcc012/pep-word-cards-html";
+const MOBILE_URL = "https://37p7p8zqcrvgy7lqiis.traesite.cn/";
 $("dlPc").onclick = ()=>{
   openModal({
     title:"下载手机 / 电脑版",
@@ -3027,7 +3038,7 @@ function openDownloadMethods(){
   openModal({
     title:"选择下载版本",
     body:
-      '<button class="dl-method" id="mobileMethod"><span><span class="dm-name">手机版<span class="dm-tag mobile">APK 安装包</span></span><span class="dm-desc">前往 GitHub 仓库获取手机版 APK</span></span></button>'+
+      '<button class="dl-method" id="mobileMethod"><span><span class="dm-name">手机版<span class="dm-tag mobile">APK 安装包</span></span><span class="dm-desc">打开手机版页面下载 APK</span></span></button>'+
       '<button class="dl-method" id="ghMethod"><span><span class="dm-name">电脑版<span class="dm-tag pc">EXE 安装包</span></span><span class="dm-desc">前往 GitHub 仓库获取电脑版安装包</span></span></button>',
     actions:[{label:"关闭", cls:"cancel"}]
   });
