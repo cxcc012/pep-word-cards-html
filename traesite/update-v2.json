@@ -1,7 +1,7 @@
 {
-  "versionCode": 17,
-  "versionName": "1.11.5",
-  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.5/PepWordCards-Android7.apk",
+  "versionCode": 18,
+  "versionName": "1.11.6",
+  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.6/PepWordCards-Android7.apk",
   "apkUrlCn": "https://37p7p8zqcrvgy7lqiis.traesite.cn/PepWordCards-Android7.apk",
-  "notes": "应用改为沉浸式全屏：隐藏状态栏与导航栏，内容铺满整个屏幕；从屏幕边缘滑动可临时显示系统栏，支持刘海/挖孔屏。"
+  "notes": "同步最新单词卡片页面：新增人名、缩写、地名等词条，并补齐 59 个新增单词的离线发音（现共 1690 个 MP3），断网也能朗读。"
 }
