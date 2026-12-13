@@ -2,9 +2,12 @@
 <resources>
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#EEF3FB</item>
-        <item name="android:statusBarColor">#EEF3FB</item>
-        <item name="android:navigationBarColor">#EEF3FB</item>
+        <!-- 沉浸式全屏：系统栏透明，内容可绘制到状态栏/导航栏区域 -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:colorAccent">#3B82F6</item>
+        <!-- 刘海/挖孔屏：允许内容延伸到刘海区域（API 27 以下自动忽略） -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>

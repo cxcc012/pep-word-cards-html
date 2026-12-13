@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "1.11.4",
-  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.4/PepWordCards-Android7.apk",
+  "versionCode": 17,
+  "versionName": "1.11.5",
+  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.5/PepWordCards-Android7.apk",
   "apkUrlCn": "https://37p7p8zqcrvgy7lqiis.traesite.cn/PepWordCards-Android7.apk",
-  "notes": "修复更新下载：「后台下载」改为「取消」（停止下载并删除残留文件），修复下载中点检查更新导致的崩溃，下载与检查分离不再互相阻塞，下载进度与状态对用户始终可见。"
+  "notes": "应用改为沉浸式全屏：隐藏状态栏与导航栏，内容铺满整个屏幕；从屏幕边缘滑动可临时显示系统栏，支持刘海/挖孔屏。"
 }

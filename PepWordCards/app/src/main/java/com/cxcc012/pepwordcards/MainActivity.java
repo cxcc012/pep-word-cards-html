@@ -14,6 +14,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -26,6 +27,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.os.Message;
 import android.webkit.WebResourceResponse;
+
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -68,6 +73,7 @@ public class MainActivity extends Activity {
         rootView.addView(settingsButton, buttonParams);
 
         setContentView(rootView);
+        enterFullscreen();
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -364,6 +370,28 @@ public class MainActivity extends Activity {
         } else {
             super.onBackPressed();
         }
+    }
+
+    /**
+     * 沉浸式全屏：隐藏状态栏与导航栏，让 WebView 内容铺满整个屏幕；
+     * 用户从屏幕边缘滑动可临时显示系统栏，片刻后自动隐藏。
+     */
+    private void enterFullscreen() {
+        Window window = getWindow();
+        // 允许内容绘制到系统栏区域（含刘海/挖孔）
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+        WindowInsetsControllerCompat controller =
+                new WindowInsetsControllerCompat(window, window.getDecorView());
+        controller.hide(WindowInsetsCompat.Type.systemBars());
+        controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // 从安装器/弹窗等回到应用时，重新隐藏系统栏，保持全屏
+        if (hasFocus) enterFullscreen();
     }
 
     @Override
