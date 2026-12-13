@@ -1,7 +1,7 @@
 {
-  "versionCode": 15,
-  "versionName": "1.11.3",
-  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.3/PepWordCards-Android7.apk",
+  "versionCode": 16,
+  "versionName": "1.11.4",
+  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.4/PepWordCards-Android7.apk",
   "apkUrlCn": "https://37p7p8zqcrvgy7lqiis.traesite.cn/PepWordCards-Android7.apk",
-  "notes": "更新测试版：用于验证 v1.11.2 检查更新、真实进度下载与自动打开安装包的完整流程。"
+  "notes": "修复更新下载：「后台下载」改为「取消」（停止下载并删除残留文件），修复下载中点检查更新导致的崩溃，下载与检查分离不再互相阻塞，下载进度与状态对用户始终可见。"
 }

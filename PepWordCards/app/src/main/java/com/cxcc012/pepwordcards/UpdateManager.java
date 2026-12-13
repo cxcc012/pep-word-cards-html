@@ -47,18 +47,23 @@ final class UpdateManager {
 
     private final Activity activity;
     private final SharedPreferences preferences;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    // 仅用于“检查更新”的网络请求，与下载线程分离，避免下载时检查被堵住。
+    private final ExecutorService checkExecutor = Executors.newSingleThreadExecutor();
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
 
     private boolean checking;
     private AlertDialog updateDialog;
 
-    // 下载计数由后台线程写、主线程读
+    // 下载状态：downloading 由主线程与下载线程共享，用 volatile 保证可见性。
     private volatile boolean downloading;
     private volatile boolean cancelRequested;
     private volatile long downloadedBytes;
     private volatile long totalBytes;
     private volatile int currentMirror;
+
+    // 当前下载线程与连接，用于“取消”时立刻中断阻塞的读取。
+    private Thread downloadThread;
+    private volatile HttpURLConnection activeConnection;
 
     private AlertDialog progressDialog;
     private ProgressBar progressBar;
@@ -67,9 +72,9 @@ final class UpdateManager {
     private long lastSampleBytes;
     private long lastSampleTime;
     private float smoothedSpeedBps;
-    private ReleaseInfo activeRelease;
+    private int activeVersionCode; // 当前正在下载的版本，用于取消时删除对应残留文件
 
-    // 唯一进度刷新入口，且只在弹窗仍展示时写 UI，避免空指针崩溃
+    // 唯一进度刷新入口，且只在弹窗仍展示时写 UI，避免空指针崩溃。
     private final Runnable progressTicker = new Runnable() {
         @Override
         public void run() {
@@ -97,6 +102,11 @@ final class UpdateManager {
     }
 
     void checkManually() {
+        if (downloading) {
+            // 下载进行中再点检查更新：明确提示，绝不崩溃、绝不重复发起。
+            Toast.makeText(activity, "正在下载更新中，请稍候…", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (checking) {
             Toast.makeText(activity, "正在检查更新，请稍候", Toast.LENGTH_SHORT).show();
             return;
@@ -127,25 +137,31 @@ final class UpdateManager {
     }
 
     void onResume() {
-        // 下载在应用内进行，完成后直接拉起安装，无需在此恢复
+        // 下载在应用内进行，完成后直接拉起安装，无需在此恢复。
     }
 
     void destroy() {
-        downloading = false;
-        cancelRequested = true;
+        cancelDownloadInternal();
         uiHandler.removeCallbacksAndMessages(null);
         dismissProgressDialog();
+        dismissUpdateDialog();
+        checkExecutor.shutdownNow();
+    }
+
+    private void dismissUpdateDialog() {
         if (updateDialog != null) {
-            updateDialog.dismiss();
+            try {
+                updateDialog.dismiss();
+            } catch (Exception ignored) {
+            }
             updateDialog = null;
         }
-        executor.shutdownNow();
     }
 
     private void check(final boolean userInitiated) {
         if (checking) return;
         checking = true;
-        executor.execute(new Runnable() {
+        checkExecutor.execute(new Runnable() {
             @Override
             public void run() {
                 final ReleaseInfo release = fetchReleaseInfo();
@@ -258,15 +274,16 @@ final class UpdateManager {
     }
 
     private void startDownload(final ReleaseInfo release) {
-        if (downloading) return;
-        activeRelease = release;
+        if (downloading) {
+            Toast.makeText(activity, "正在下载更新中，请稍候…", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
-        File target = getApkFile(release.versionCode);
+        activeVersionCode = release.versionCode;
+        final File target = getApkFile(release.versionCode);
         if (target.isFile() && target.length() > 0) {
-            // 安装包已经下载过，直接进入安装
-            showProgressDialog();
-            setProgressTextSafely("100%  安装包已下载完成，正在打开安装界面…");
-            setProgressSafely(100);
+            // 安装包已经完整下载过，直接进入安装，不再展示“下载中”的进度条。
+            showInstallingDialog();
             uiHandler.postDelayed(new Runnable() {
                 @Override
                 public void run() {
@@ -277,6 +294,9 @@ final class UpdateManager {
             return;
         }
 
+        // 清理可能残留的不完整文件，确保这次是全新下载。
+        deleteQuietly(target);
+
         downloading = true;
         cancelRequested = false;
         downloadedBytes = 0L;
@@ -286,40 +306,106 @@ final class UpdateManager {
         lastSampleTime = SystemClock.elapsedRealtime();
         smoothedSpeedBps = 0f;
         currentMirror = 0;
+        activeConnection = null;
 
         showProgressDialog();
         uiHandler.removeCallbacks(progressTicker);
         uiHandler.post(progressTicker);
 
-        executor.execute(new Runnable() {
+        downloadThread = new Thread(new Runnable() {
             @Override
             public void run() {
-                boolean success = downloadAllMirrors(release);
-                final boolean ok = success;
+                final boolean success = downloadAllMirrors(release);
                 uiHandler.post(new Runnable() {
                     @Override
                     public void run() {
-                        downloading = false;
-                        uiHandler.removeCallbacks(progressTicker);
-                        if (ok) {
-                            setProgressSafely(100);
-                            setProgressTextSafely("100%  下载完成，正在打开安装界面…");
-                            uiHandler.postDelayed(new Runnable() {
-                                @Override
-                                public void run() {
-                                    dismissProgressDialog();
-                                    installApk(getApkFile(release.versionCode));
-                                }
-                            }, 250);
-                        } else if (!cancelRequested) {
-                            dismissProgressDialog();
-                            Toast.makeText(activity, "更新包下载失败，请检查网络后重试",
-                                    Toast.LENGTH_LONG).show();
-                        }
+                        onDownloadFinished(release, success);
                     }
                 });
             }
-        });
+        }, "apk-downloader");
+        downloadThread.start();
+    }
+
+    private void onDownloadFinished(ReleaseInfo release, boolean success) {
+        downloading = false;
+        downloadThread = null;
+        activeConnection = null;
+        uiHandler.removeCallbacks(progressTicker);
+
+        if (cancelRequested) {
+            // 用户取消：文件已在下载线程中删掉，这里只收尾，不弹失败提示。
+            resetDownloadCounters();
+            return;
+        }
+        if (success) {
+            setProgressSafely(100);
+            setProgressTextSafely("100%  下载完成，正在打开安装界面…");
+            final File apk = getApkFile(release.versionCode);
+            uiHandler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    dismissProgressDialog();
+                    installApk(apk);
+                }
+            }, 250);
+        } else {
+            dismissProgressDialog();
+            resetDownloadCounters();
+            Toast.makeText(activity, "更新包下载失败，请检查网络后重试",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void resetDownloadCounters() {
+        downloadedBytes = 0L;
+        totalBytes = 0L;
+        maxBytesSeen = 0L;
+        lastSampleBytes = 0L;
+        lastSampleTime = SystemClock.elapsedRealtime();
+        smoothedSpeedBps = 0f;
+        cancelRequested = false;
+        activeVersionCode = 0;
+    }
+
+    /**
+     * 用户点击“取消”：立刻中断下载、删掉已下载的残留文件、重置状态，
+     * 之后再点“立即更新”会从头重新下载。
+     */
+    private void cancelDownload() {
+        if (!downloading) {
+            dismissProgressDialog();
+            return;
+        }
+        cancelDownloadInternal();
+        Toast.makeText(activity, "已取消下载，残留文件已删除", Toast.LENGTH_SHORT).show();
+    }
+
+    private void cancelDownloadInternal() {
+        cancelRequested = true;
+        downloading = false;
+        uiHandler.removeCallbacks(progressTicker);
+        // 断开连接，让阻塞在 read() 上的下载线程立刻抛异常退出。
+        HttpURLConnection conn = activeConnection;
+        if (conn != null) {
+            try {
+                conn.disconnect();
+            } catch (Exception ignored) {
+            }
+        }
+        Thread t = downloadThread;
+        if (t != null) {
+            try {
+                t.interrupt();
+            } catch (Exception ignored) {
+            }
+        }
+        dismissProgressDialog();
+        // 删除已下载的残留文件（若有）。
+        if (activeVersionCode > 0) {
+            deleteQuietly(getApkFile(activeVersionCode));
+        }
+        resetDownloadCounters();
     }
 
     /**
@@ -361,6 +447,7 @@ final class UpdateManager {
             connection.setUseCaches(false);
             connection.setRequestProperty("User-Agent", "PepWordCards-Android-Updater");
             connection.setRequestProperty("Accept", "*/*");
+            activeConnection = connection;
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) return false;
 
             long length = -1L;
@@ -405,6 +492,7 @@ final class UpdateManager {
             deleteQuietly(apkFile);
             return false;
         } finally {
+            activeConnection = null;
             if (output != null) {
                 try {
                     output.close();
@@ -423,7 +511,7 @@ final class UpdateManager {
 
     private static void deleteQuietly(File file) {
         try {
-            if (file.exists()) file.delete();
+            if (file != null && file.exists()) file.delete();
         } catch (Exception ignored) {
         }
     }
@@ -448,6 +536,10 @@ final class UpdateManager {
             lastSampleTime = now;
         }
 
+        // 拿不到总大小时，进度条用“不确定”模式，但仍显示已下载大小与速度，
+        // 让用户明确知道“正在下载”。
+        boolean indeterminate = total <= 0;
+        setIndeterminateSafely(indeterminate);
         int percent = total > 0 ? (int) (shown * 100L / total) : 0;
         if (percent > 99) percent = 99;
         setProgressSafely(percent);
@@ -457,7 +549,9 @@ final class UpdateManager {
                 ? String.format(Locale.US, "%.1f MB/s", smoothedSpeedBps / 1048576f)
                 : "--";
         String tail;
-        if (smoothedSpeedBps > 0f && total > shown) {
+        if (indeterminate) {
+            tail = "正在下载…";
+        } else if (smoothedSpeedBps > 0f && total > shown) {
             tail = "剩余 " + formatDuration((long) ((total - shown) / smoothedSpeedBps));
         } else {
             tail = "计算中…";
@@ -488,6 +582,17 @@ final class UpdateManager {
         }
     }
 
+    private void setIndeterminateSafely(boolean indeterminate) {
+        ProgressBar bar = progressBar;
+        if (bar == null) return;
+        try {
+            if (bar.isIndeterminate() != indeterminate) {
+                bar.setIndeterminate(indeterminate);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     private void setProgressTextSafely(String text) {
         TextView view = progressText;
         if (view == null) return;
@@ -506,7 +611,7 @@ final class UpdateManager {
         layout.setPadding(pad, pad, pad, pad);
 
         progressText = new TextView(activity);
-        progressText.setText("0%  正在连接下载服务器…");
+        progressText.setText("正在连接下载服务器…");
         layout.addView(progressText, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
@@ -524,21 +629,32 @@ final class UpdateManager {
                 .setTitle("正在下载更新")
                 .setView(layout)
                 .setCancelable(false)
-                .setNegativeButton("后台下载", new DialogInterface.OnClickListener() {
+                .setNegativeButton("取消", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        // 只关弹窗，下载继续；下载完成后仍会自动打开安装界面
-                        progressBar = null;
-                        progressText = null;
-                        progressDialog = null;
-                        try {
-                            dialog.dismiss();
-                        } catch (Exception ignored) {
-                        }
+                        cancelDownload();
                     }
                 })
                 .show();
         applyRoundedWindow(progressDialog);
+    }
+
+    /**
+     * 安装包已存在时的提示：明确告诉用户“正在打开安装界面”，不展示下载进度条，
+     * 避免被误解为“还在准备下载”。
+     */
+    private void showInstallingDialog() {
+        if (activity.isFinishing() || activity.isDestroyed()) return;
+        dismissProgressDialog();
+        progressDialog = new AlertDialog.Builder(activity)
+                .setTitle("正在安装")
+                .setMessage("安装包已下载完成，正在打开安装界面…")
+                .setCancelable(false)
+                .show();
+        applyRoundedWindow(progressDialog);
+        // 此分支不设置 progressBar/progressText，进度 ticker 也不会误写。
+        progressBar = null;
+        progressText = null;
     }
 
     private void applyRoundedWindow(AlertDialog dialog) {
@@ -566,6 +682,7 @@ final class UpdateManager {
      * 下载完成后直接拉起系统安装器。
      */
     private void installApk(File apkFile) {
+        if (activity.isFinishing() || activity.isDestroyed()) return;
         if (apkFile == null || !apkFile.isFile() || apkFile.length() == 0) {
             Toast.makeText(activity, "安装包不存在，请重新下载", Toast.LENGTH_LONG).show();
             return;
