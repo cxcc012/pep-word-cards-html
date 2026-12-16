@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
-  "versionName": "1.11.7",
-  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.7/PepWordCards-Android7.apk",
+  "versionCode": 20,
+  "versionName": "1.11.8",
+  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.8/PepWordCards-Android7.apk",
   "apkUrlCn": "https://37p7p8zqcrvgy7lqiis.traesite.cn/PepWordCards-Android7.apk",
-  "notes": "下载内核改用 OkHttp + 协程重写：真实流式下载，进度回调含已下载/总大小/平滑速度/瞬时速度/预计剩余时间；支持断点续传与多源自动切换，取消即中断并删除残留文件，更稳定。"
+  "notes": "复习记录删除功能升级：新增批量删除与全部删除；批量模式可从左向右滑动连续多选，也可点击单个选中或取消，删除前二次确认。保留全部词表、1690 条离线发音及真实下载进度和速度显示。"
 }

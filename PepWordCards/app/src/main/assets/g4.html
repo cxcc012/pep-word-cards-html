@@ -107,17 +107,17 @@
   .rp-en{font-size:15px;font-weight:700;display:block;}
   .rp-zh{font-size:12px;color:var(--muted);}
   .rl-list{display:flex;flex-direction:column;gap:10px;margin-top:4px;}
-  .rl-item{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:12px 14px;}
-  .rl-item.rl-sel{border-color:var(--primary);background:#eef4ff;}
-  .rl-cb{width:18px;height:18px;flex-shrink:0;}
+  .rl-item{position:relative;display:flex;align-items:center;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:12px 14px;touch-action:pan-y;-webkit-user-select:none;user-select:none;transition:background .12s,border-color .12s;}
   .rl-en{font-size:15px;font-weight:700;}
   .rl-zh{font-size:13px;color:var(--muted);margin-top:2px;}
   .rl-meta{font-size:11px;color:var(--muted);margin-top:4px;}
-  .rl-toolbar{display:flex;align-items:center;gap:10px;margin:12px 0 10px;flex-wrap:wrap;}
-  .rl-checkall{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;}
-  .rl-count{font-size:12px;color:var(--muted);flex:1;}
-  .rl-del{border:none;background:var(--red);color:#fff;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:700;}
-  .rl-del:disabled{opacity:.45;}
+  .rl-item .rl-tick{display:none;}
+  /* 批量删除：滑动多选 */
+  .rl-item.pick{padding-right:44px;}
+  .rl-item.pick .rl-tick{display:block;position:absolute;right:14px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;border:2px solid var(--line);background:transparent;color:#fff;font-size:12px;font-weight:800;line-height:16px;text-align:center;}
+  .rl-item.on{border-color:var(--primary);background:#eef4ff;}
+  .rl-item.on .rl-tick{background:var(--primary);border-color:var(--primary);}
+  .pick-hint{font-size:12px;color:var(--muted);margin-bottom:10px;}
 
   /* 版本标签：new 新版绿 / old 旧版黄 / draft 草稿红 */
   .ver-tag{display:inline-block;font-size:11px;font-weight:700;color:#fff;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle;}
@@ -2869,10 +2869,9 @@ function openReviewLog(){
     openModal({title:"复习中心", body:"还没有复习记录，标「不认识」的词会自动记到这里。", actions:[{label:"关闭", cls:"cancel"}]});
     return;
   }
-  const delSet=new Set();
   const ordered=[...list].reverse();
   const items=ordered.map(r=>
-    `<label class="rl-item" data-en="${r.en}"><input type="checkbox" class="rl-cb" data-en="${r.en}"><span><span class="rl-en">${r.en}</span><span class="rl-zh">${r.zh||""}</span><span class="rl-meta">${r.grade} · ${r.unit||""} · ${fmtReviewTime(r.ts)}</span></span></label>`
+    `<div class="rl-item" data-en="${r.en}"><span><span class="rl-en">${r.en}</span><span class="rl-zh">${r.zh||""}</span><span class="rl-meta">${r.grade} · ${r.unit||""} · ${fmtReviewTime(r.ts)}</span></span></div>`
   ).join("");
   const body =
     '<div class="rl-actions">'+
@@ -2884,17 +2883,12 @@ function openReviewLog(){
         '<button class="dl-method" id="pickReview"><span><span class="dm-name">自选单词</span><span class="dm-desc">从复习记录里勾选要复习的词</span></span></button>'+
       '</div>'+
     '</div>'+
-    '<div class="rl-toolbar">'+
-      '<label class="rl-checkall"><input type="checkbox" id="rlCheckAll"> 全选</label>'+
-      '<span class="rl-count" id="rlCount">已选 0 个</span>'+
-      '<button class="rl-del" id="rlDel" disabled>删除所选（0）</button>'+
-    '</div>'+
     `<div class="rl-list">${items}</div>`;
   openModal({
     title:`复习中心（${list.length}）`,
     body,
     actions:[
-      {label:"清除记录", cls:"danger", onClick:clearReviewLog},
+      {label:"删除", cls:"danger", onClick:openDeleteMenu},
       {label:"关闭", cls:"cancel"}
     ]
   });
@@ -2908,32 +2902,97 @@ function openReviewLog(){
     box.style.display=open?"flex":"none";
     $("reviewCaret").textContent=open?"▴":"▾";
   };
+}
 
-  const cbs=document.querySelectorAll(".rl-cb");
-  const countEl=$("rlCount"), delBtn=$("rlDel"), allCb=$("rlCheckAll");
-  function refresh(){
-    const n=delSet.size;
-    countEl.textContent=`已选 ${n} 个`;
-    delBtn.textContent=`删除所选（${n}）`;
-    delBtn.disabled=n===0;
-    cbs.forEach(cb=>{ cb.closest(".rl-item").classList.toggle("rl-sel", cb.checked); });
-    allCb.checked = cbs.length>0 && delSet.size===cbs.length;
-  }
-  cbs.forEach(cb=>{
-    cb.onchange=()=>{ if(cb.checked) delSet.add(cb.dataset.en); else delSet.delete(cb.dataset.en); refresh(); };
+/* ============ 删除复习记录：批量 / 全部 ============ */
+function openDeleteMenu(){
+  const n=loadReviewLog().length;
+  if(!n){ alert("没有可删除的复习记录"); return; }
+  openModal({
+    title:"删除复习记录",
+    body:
+      '<button class="dl-method" id="delPick"><span><span class="dm-name">批量删除</span><span class="dm-desc">滑动或点击选中单词，只删选中的</span></span></button>'+
+      '<button class="dl-method" id="delAll"><span><span class="dm-name">全部删除</span><span class="dm-desc">清空全部复习记录，共 '+n+' 个</span></span></button>',
+    actions:[{label:"取消", cls:"cancel"}]
   });
-  allCb.onchange=()=>{
-    cbs.forEach(cb=>{
-      cb.checked=allCb.checked;
-      if(cb.checked) delSet.add(cb.dataset.en); else delSet.delete(cb.dataset.en);
-    });
-    refresh();
-  };
-  delBtn.onclick=confirmDeleteSelected;
+  $("delPick").onclick = openBatchDelete;
+  $("delAll").onclick = clearReviewLog;
+}
 
-  function confirmDeleteSelected(){
-    const n=delSet.size;
-    if(!n){ alert("请先勾选要删除的单词"); return; }
+function openBatchDelete(){
+  const list=loadReviewLog();
+  if(!list.length){ alert("没有可删除的复习记录"); return; }
+  const ordered=[...list].reverse();
+  const rows=ordered.map(r=>
+    `<div class="rl-item pick" data-en="${r.en}"><span><span class="rl-en">${r.en}</span><span class="rl-zh">${r.zh||""}</span><span class="rl-meta">${r.grade} · ${r.unit||""} · ${fmtReviewTime(r.ts)}</span></span><span class="rl-tick">✓</span></div>`
+  ).join("");
+  openModal({
+    title:"批量删除",
+    body:`<div class="pick-hint">手指从左到右滑动即可选中，划过的单词都会被选上；点一下也能单独选中/取消。</div><div class="rl-list" id="pickList">${rows}</div>`,
+    actions:[
+      {label:"取消", cls:"cancel"},
+      {label:"删除所选（0）", cls:"danger", onClick:()=>{}}
+    ]
+  });
+  const box=$("pickList");
+  const sel=new Set();
+  const items=[...box.querySelectorAll(".rl-item")];
+  const delBtn=$("gActions").querySelector("button.danger");
+  function refresh(){
+    const n=sel.size;
+    if(delBtn) delBtn.textContent=`删除所选（${n}）`;
+  }
+  function mark(en){
+    if(!en || sel.has(en)) return;
+    sel.add(en);
+    const el=items.find(it=>it.dataset.en===en);
+    if(el) el.classList.add("on");
+    refresh();
+  }
+  function unmark(en){
+    if(!en) return;
+    sel.delete(en);
+    const el=items.find(it=>it.dataset.en===en);
+    if(el) el.classList.remove("on");
+    refresh();
+  }
+  function itemAt(x,y){
+    const el=document.elementFromPoint(x,y);
+    const it=el && el.closest ? el.closest(".rl-item") : null;
+    return it && it.dataset ? it.dataset.en : null;
+  }
+  let sx=0, sy=0, moved=false, downEn=null, tracking=false;
+  box.addEventListener("pointerdown", e=>{
+    const it=e.target.closest && e.target.closest(".rl-item");
+    if(!it) return;
+    tracking=true; moved=false; sx=e.clientX; sy=e.clientY; downEn=it.dataset.en;
+  });
+  box.addEventListener("pointermove", e=>{
+    if(!tracking) return;
+    const dx=e.clientX-sx, dy=e.clientY-sy;
+    if(!moved){
+      if(Math.abs(dx)>10 && Math.abs(dx)>Math.abs(dy)*1.5){ moved=true; }
+      else return;
+    }
+    e.preventDefault();
+    mark(itemAt(e.clientX, e.clientY));
+  }, {passive:false});
+  function end(e){
+    if(!tracking) return;
+    tracking=false;
+    if(!moved){
+      // 单击：切换选中
+      if(downEn){ if(sel.has(downEn)) unmark(downEn); else mark(downEn); }
+    }
+    downEn=null;
+  }
+  box.addEventListener("pointerup", end);
+  box.addEventListener("pointercancel", ()=>{ tracking=false; downEn=null; });
+  box.addEventListener("pointerleave", ()=>{ tracking=false; });
+
+  delBtn.onclick=()=>{
+    const n=sel.size;
+    if(!n){ alert("请先滑动或点击选中要删除的单词"); return; }
     openModal({
       title:"删除所选单词",
       body:`确定要从复习记录中删除所选 ${n} 个单词吗？本册的认识/不认识标记不会被删除。`,
@@ -2946,7 +3005,7 @@ function openReviewLog(){
             actions:[
               {label:"取消", cls:"cancel"},
               {label:"确认删除", cls:"danger", onClick:()=>{
-                const rest=loadReviewLog().filter(r=>!delSet.has(r.en));
+                const rest=loadReviewLog().filter(r=>!sel.has(r.en));
                 saveReviewLog(rest);
                 closeModal();
                 openReviewLog();
@@ -2956,7 +3015,7 @@ function openReviewLog(){
         }}
       ]
     });
-  }
+  };
 }
 function entriesFromLog(list){
   const seen=new Set(); const entries=[];
