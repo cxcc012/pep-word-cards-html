@@ -1,7 +1,7 @@
 {
-  "versionCode": 18,
-  "versionName": "1.11.6",
-  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.6/PepWordCards-Android7.apk",
+  "versionCode": 19,
+  "versionName": "1.11.7",
+  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.7/PepWordCards-Android7.apk",
   "apkUrlCn": "https://37p7p8zqcrvgy7lqiis.traesite.cn/PepWordCards-Android7.apk",
-  "notes": "同步最新单词卡片页面：新增人名、缩写、地名等词条，并补齐 59 个新增单词的离线发音（现共 1690 个 MP3），断网也能朗读。"
+  "notes": "下载内核改用 OkHttp + 协程重写：真实流式下载，进度回调含已下载/总大小/平滑速度/瞬时速度/预计剩余时间；支持断点续传与多源自动切换，取消即中断并删除残留文件，更稳定。"
 }
