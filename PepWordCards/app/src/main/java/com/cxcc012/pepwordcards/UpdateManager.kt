@@ -344,7 +344,7 @@ class UpdateManager(private val activity: Activity) {
         val totalMb = if (p.totalBytes > 0)
             String.format(Locale.US, "%.2f MB", p.totalBytes / 1048576.0) else "获取中"
         val speed = if (p.speedBytesPerSec > 0)
-            String.format(Locale.US, "%.1f MB/s", p.speedBytesPerSec / 1048576.0) else "--"
+            String.format(Locale.US, "%.1f KB/s", p.speedBytesPerSec / 1024.0) else "--"
         val tail = when {
             indeterminate -> "正在下载…"
             p.remainingMs != null && p.remainingMs > 0 ->
@@ -386,31 +386,36 @@ class UpdateManager(private val activity: Activity) {
 
     private fun showProgressDialog() {
         if (activity.isFinishing || activity.isDestroyed) return
+        // 先清掉上一次的弹窗与旧引用，避免稍后新建的控件引用被一并清空。
+        dismissProgressDialog()
 
         val layout = LinearLayout(activity)
         layout.orientation = LinearLayout.VERTICAL
         val pad = dp2(22)
         layout.setPadding(pad, pad, pad, pad)
 
-        progressText = TextView(activity)
-        progressText!!.text = "正在连接下载服务器…"
-        layout.addView(progressText, LinearLayout.LayoutParams(
+        val text = TextView(activity)
+        text.text = "正在下载…"
+        layout.addView(text, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        progressBar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal)
-        progressBar!!.isIndeterminate = false
-        progressBar!!.max = 100
-        progressBar!!.progress = 0
+        val bar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal)
+        // 拿到总大小之前先走不确定动画，避免看起来“卡在 0%”。
+        bar.isIndeterminate = true
+        bar.max = 100
+        bar.progress = 0
         val barLp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT)
         barLp.topMargin = dp2(14)
-        layout.addView(progressBar, barLp)
+        layout.addView(bar, barLp)
 
-        dismissProgressDialog()
+        progressText = text
+        progressBar = bar
+
         progressDialog = AlertDialog.Builder(activity)
-                .setTitle("正在下载更新")
+                .setTitle("正在下载")
                 .setView(layout)
                 .setCancelable(false)
                 .setNegativeButton("取消") { _, _ -> cancelDownload() }
