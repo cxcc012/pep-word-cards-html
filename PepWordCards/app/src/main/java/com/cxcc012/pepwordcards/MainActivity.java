@@ -25,6 +25,7 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -269,18 +270,18 @@ public class MainActivity extends Activity {
 
         EditText input = new EditText(this);
         input.setSingleLine(true);
-        input.setHint("输入网址");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         content.addView(input, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         final ArrayList<String> history = getAddressHistory();
-        final AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setView(content)
                 .setPositiveButton("打开", null)
-                .setNegativeButton("取消", null)
-                .create();
+                .setNegativeButton("取消", null);
+        if (!history.isEmpty()) builder.setNeutralButton("删除", null);
+        final AlertDialog dialog = builder.create();
 
         if (!history.isEmpty()) {
             ListView list = new ListView(this);
@@ -293,16 +294,23 @@ public class MainActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(240)));
         }
 
-        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(v -> {
-                    String url = normalizeAddress(input.getText().toString());
-                    if (url == null) {
-                        input.setError("请输入有效网址");
-                        return;
-                    }
+        dialog.setOnShowListener(ignored -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String url = normalizeAddress(input.getText().toString());
+                if (url == null) {
+                    input.setError("请输入有效网址");
+                    return;
+                }
+                dialog.dismiss();
+                openAddress(url);
+            });
+            if (!history.isEmpty()) {
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
                     dialog.dismiss();
-                    openAddress(url);
-                }));
+                    showAddressHistoryManager();
+                });
+            }
+        });
         dialog.show();
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawableResource(R.drawable.bg_dialog);
@@ -329,10 +337,62 @@ public class MainActivity extends Activity {
         items.remove(url);
         items.add(0, url);
         while (items.size() > MAX_ADDRESS_HISTORY) items.remove(items.size() - 1);
+        saveAddressHistory(items);
+    }
+
+    private void saveAddressHistory(ArrayList<String> items) {
         JSONArray saved = new JSONArray();
         for (String item : items) saved.put(item);
         getSharedPreferences(ADDRESS_PREFS, MODE_PRIVATE).edit()
                 .putString(ADDRESS_ITEMS, saved.toString()).apply();
+    }
+
+    /** 历史记录左下角的删除入口：勾选删除指定条目，或一次性清空全部。 */
+    private void showAddressHistoryManager() {
+        if (isFinishing() || isDestroyed()) return;
+        final ArrayList<String> items = getAddressHistory();
+        if (items.isEmpty()) {
+            Toast.makeText(this, "暂无历史记录", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final boolean[] checked = new boolean[items.size()];
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("删除历史记录")
+                .setMultiChoiceItems(items.toArray(new String[0]), checked,
+                        (d, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton("删除所选", null)
+                .setNeutralButton("全部删除", null)
+                .setNegativeButton("取消", null)
+                .create();
+        dialog.setOnShowListener(ignored -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                ArrayList<String> remain = new ArrayList<>();
+                int removed = 0;
+                for (int i = 0; i < items.size(); i++) {
+                    if (checked[i]) {
+                        removed++;
+                    } else {
+                        remain.add(items.get(i));
+                    }
+                }
+                if (removed == 0) {
+                    Toast.makeText(this, "请先勾选要删除的记录", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                saveAddressHistory(remain);
+                dialog.dismiss();
+                Toast.makeText(this, "已删除 " + removed + " 条", Toast.LENGTH_SHORT).show();
+            });
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                saveAddressHistory(new ArrayList<>());
+                dialog.dismiss();
+                Toast.makeText(this, "已删除全部历史记录", Toast.LENGTH_SHORT).show();
+            });
+        });
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(R.drawable.bg_dialog);
+        }
     }
 
     private String normalizeAddress(String input) {

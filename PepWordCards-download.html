@@ -3,109 +3,316 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>人教PEP英语单词卡片 - 下载</title>
+<title>人教PEP英语单词卡片 · 下载</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    color: #1f2937;
+  :root{
+    --ink:#101828;
+    --muted:#667085;
+    --line:#eaecf0;
+    --brand:#4f7cff;
+    --brand-2:#7b5cff;
+    --ok:#12b76a;
+    --bg:#f5f7ff;
+    --card:#ffffff;
   }
-  .card {
-    background: #ffffff;
-    border-radius: 20px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
-    padding: 40px 32px;
-    max-width: 460px;
-    width: 100%;
-    text-align: center;
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(900px 520px at 12% -8%, #dfe7ff 0%, rgba(223,231,255,0) 62%),
+      radial-gradient(760px 460px at 92% 4%, #efe4ff 0%, rgba(239,228,255,0) 60%),
+      var(--bg);
+    min-height:100vh;
+    padding:28px 18px 44px;
   }
-  .icon {
-    font-size: 56px;
-    margin-bottom: 12px;
+  .wrap{width:100%;max-width:520px;margin:0 auto;}
+
+  /* 顶部 */
+  .hero{
+    background:var(--card);
+    border:1px solid rgba(16,24,40,.06);
+    border-radius:26px;
+    padding:26px 24px 24px;
+    box-shadow:0 18px 48px rgba(31,56,140,.10);
+    text-align:center;
   }
-  h1 {
-    font-size: 22px;
-    margin-bottom: 6px;
-    color: #111827;
+  .icon{
+    width:64px;height:64px;margin:0 auto 14px;
+    border-radius:20px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:30px;
+    background:linear-gradient(145deg,#5b83ff,#8b5cf6);
+    box-shadow:0 10px 24px rgba(91,131,255,.35);
   }
-  .version {
-    display: inline-block;
-    background: #eef2ff;
-    color: #4338ca;
-    font-weight: 600;
-    font-size: 14px;
-    padding: 4px 12px;
-    border-radius: 999px;
-    margin: 10px 0 18px;
+  h1{font-size:21px;line-height:1.35;letter-spacing:.2px;}
+  .sub{margin-top:6px;font-size:13px;color:var(--muted);}
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;
+    margin-top:14px;padding:5px 13px;border-radius:999px;
+    background:#eef3ff;color:#3a5fd9;font-size:12.5px;font-weight:700;
   }
-  .meta {
-    font-size: 13px;
-    color: #6b7280;
-    margin-bottom: 22px;
-    line-height: 1.7;
+  .pill .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);}
+  .chips{
+    display:flex;flex-wrap:wrap;justify-content:center;gap:8px;
+    margin-top:16px;
   }
-  .notes {
-    text-align: left;
-    background: #f9fafb;
-    border-radius: 12px;
-    padding: 14px 16px;
-    font-size: 13px;
-    color: #374151;
-    line-height: 1.8;
-    margin-bottom: 24px;
+  .chip{
+    font-size:12px;color:var(--muted);
+    background:#f6f7fb;border:1px solid var(--line);
+    border-radius:999px;padding:5px 11px;
   }
-  .notes strong { color: #111827; }
-  .btn {
-    display: inline-block;
-    width: 100%;
-    background: linear-gradient(135deg, #667eea, #764ba2);
-    color: #fff;
-    text-decoration: none;
-    font-weight: 600;
-    font-size: 16px;
-    padding: 14px;
-    border-radius: 12px;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-    box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+
+  .cta{
+    display:block;width:100%;margin-top:20px;
+    border:0;border-radius:16px;
+    padding:16px 18px;
+    font-size:16.5px;font-weight:800;letter-spacing:.4px;
+    color:#fff;cursor:pointer;
+    background:linear-gradient(135deg,var(--brand),var(--brand-2));
+    box-shadow:0 12px 26px rgba(79,124,255,.32);
+    transition:transform .16s ease, box-shadow .16s ease;
   }
-  .btn:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(102, 126, 234, 0.5); }
-  .btn:active { transform: translateY(0); }
-  .hint {
-    margin-top: 16px;
-    font-size: 12px;
-    color: #9ca3af;
+  .cta:active{transform:translateY(1px) scale(.995);box-shadow:0 8px 18px rgba(79,124,255,.28);}
+  .cta small{display:block;margin-top:4px;font-size:12px;font-weight:500;opacity:.86;letter-spacing:0;}
+
+  /* 通用卡片 */
+  .card{
+    margin-top:16px;
+    background:var(--card);
+    border:1px solid rgba(16,24,40,.06);
+    border-radius:22px;
+    padding:20px;
+    box-shadow:0 12px 34px rgba(31,56,140,.07);
   }
+  .card h2{
+    font-size:14px;font-weight:800;letter-spacing:.3px;
+    display:flex;align-items:center;gap:8px;
+    margin-bottom:12px;
+  }
+  .card h2::before{
+    content:"";width:4px;height:14px;border-radius:2px;
+    background:linear-gradient(180deg,var(--brand),var(--brand-2));
+  }
+  .notes{font-size:13.5px;line-height:1.9;color:#344054;}
+  .notes .tag{
+    display:inline-block;margin-right:6px;padding:2px 8px;border-radius:6px;
+    background:#eef3ff;color:#3a5fd9;font-size:11.5px;font-weight:700;
+    vertical-align:1px;
+  }
+
+  /* 历史版本 */
+  .history{list-style:none;}
+  .history li + li{border-top:1px solid var(--line);}
+  .history a{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:13px 2px;text-decoration:none;color:var(--ink);
+  }
+  .history a:active{opacity:.6;}
+  .hv{font-size:14px;font-weight:700;}
+  .hv .new{
+    margin-left:7px;padding:1px 7px;border-radius:6px;
+    background:#e7f8f0;color:#0f9d58;font-size:10.5px;font-weight:800;
+    vertical-align:1px;
+  }
+  .hd{font-size:11.5px;color:var(--muted);margin-top:3px;}
+  .go{
+    flex:0 0 auto;font-size:12.5px;font-weight:700;color:var(--brand);
+    display:flex;align-items:center;gap:3px;
+  }
+  .foot{
+    margin-top:18px;text-align:center;
+    font-size:11.5px;color:#98a2b3;line-height:1.8;
+  }
+  .foot a{color:#98a2b3;}
+
+  /* 已开始下载 */
+  .sheet{
+    position:fixed;inset:0;z-index:50;
+    background:rgba(16,24,40,.44);
+    backdrop-filter:blur(3px);
+    display:flex;align-items:flex-end;justify-content:center;
+    padding:16px;
+    opacity:0;pointer-events:none;transition:opacity .22s ease;
+  }
+  .sheet.on{opacity:1;pointer-events:auto;}
+  .sheet-box{
+    width:100%;max-width:520px;
+    background:#fff;border-radius:24px;
+    padding:26px 22px 20px;text-align:center;
+    transform:translateY(18px);transition:transform .24s ease;
+  }
+  .sheet.on .sheet-box{transform:translateY(0);}
+  .ok{
+    width:56px;height:56px;margin:0 auto 14px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background:#e7f8f0;color:var(--ok);font-size:26px;font-weight:800;
+  }
+  .sheet-box h3{font-size:18px;font-weight:800;}
+  .sheet-box p{margin-top:8px;font-size:13px;color:var(--muted);line-height:1.8;}
+  .sheet-actions{display:flex;gap:10px;margin-top:20px;}
+  .btn{
+    flex:1;border:0;border-radius:14px;padding:14px;font-size:15px;font-weight:700;
+    cursor:pointer;font-family:inherit;
+  }
+  .btn-ghost{background:#f2f4f7;color:#344054;}
+  .btn-main{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;}
 </style>
 </head>
 <body>
-  <div class="card">
+<div class="wrap">
+
+  <section class="hero">
     <div class="icon">📚</div>
     <h1>人教 PEP 英语单词卡片</h1>
-    <span class="version">V1.11.10</span>
-    <div class="meta">
-      最低支持 Android 7.0（API 24）<br>
-      已内置 1690 个单词/词条的 MP3 发音，断网也可朗读
+    <p class="sub">四至九年级 · 点击卡片翻面看释义</p>
+    <span class="pill"><span class="dot"></span>V1.11.11 · 最新</span>
+
+    <div class="chips">
+      <span class="chip">Android 7.0+</span>
+      <span class="chip">1690 条离线发音</span>
+      <span class="chip">约 27 MB</span>
     </div>
+
+    <button class="cta" id="downloadBtn" type="button">
+      下载 APK
+      <small>点击后开始下载，安装前请允许安装未知应用</small>
+    </button>
+  </section>
+
+  <section class="card">
+    <h2>更新内容</h2>
     <div class="notes">
-      <strong>更新内容：</strong><br>
-      · 同步最新单词卡片页面，优化复习记录滑动删除体验<br>
-      · 新增当前版本号显示<br>
-      · 保留全部词表与 1690 个离线发音<br>
-      · 下载进度、百分比和 KB/s 速度实时显示，与旧版同一签名可覆盖安装
-      <br>
-      <strong>升级说明：</strong>安装 v1.11.9 后点「设置 → 手动检查更新」应能检测到本版本，下载完成后自动打开安装包。
+      <span class="tag">测试更新</span>测试更新
     </div>
-    <a class="btn" href="https://37p7p8zqcrvgy7lqiis.traesite.cn/PepWordCards-Android7.apk">
-      下载 PepWordCards-Android7.apk
-    </a>
-    <div class="hint">下载后在手机上点击安装即可</div>
+  </section>
+
+  <section class="card">
+    <h2>历史版本</h2>
+    <ul class="history" id="historyList">
+      <li>
+        <a href="https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.10/PepWordCards-Android7.apk">
+          <span>
+            <span class="hv">v1.11.10</span>
+            <span class="hd">2026-12-19</span>
+          </span>
+          <span class="go">下载 ↗</span>
+        </a>
+      </li>
+      <li>
+        <a href="https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.9/PepWordCards-Android7.apk">
+          <span>
+            <span class="hv">v1.11.9</span>
+            <span class="hd">2026-12-17</span>
+          </span>
+          <span class="go">下载 ↗</span>
+        </a>
+      </li>
+      <li>
+        <a href="https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.8/PepWordCards-Android7.apk">
+          <span>
+            <span class="hv">v1.11.8</span>
+            <span class="hd">2026-12-16</span>
+          </span>
+          <span class="go">下载 ↗</span>
+        </a>
+      </li>
+      <li>
+        <a href="https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.7/PepWordCards-Android7.apk">
+          <span>
+            <span class="hv">v1.11.7</span>
+            <span class="hd">2026-12-16</span>
+          </span>
+          <span class="go">下载 ↗</span>
+        </a>
+      </li>
+      <li>
+        <a href="https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.6/PepWordCards-Android7.apk">
+          <span>
+            <span class="hv">v1.11.6</span>
+            <span class="hd">2026-12-13</span>
+          </span>
+          <span class="go">下载 ↗</span>
+        </a>
+      </li>
+      <li>
+        <a href="https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.5/PepWordCards-Android7.apk">
+          <span>
+            <span class="hv">v1.11.5</span>
+            <span class="hd">2026-12-13</span>
+          </span>
+          <span class="go">下载 ↗</span>
+        </a>
+      </li>
+      <li>
+        <a href="https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.0/PepWordCards-Android7.apk">
+          <span>
+            <span class="hv">v1.11.0</span>
+            <span class="hd">2026-12-12</span>
+          </span>
+          <span class="go">下载 ↗</span>
+        </a>
+      </li>
+      <li>
+        <a href="https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.10.0/PepWordCards-Android7.apk">
+          <span>
+            <span class="hv">v1.10.0</span>
+            <span class="hd">2026-12-12</span>
+          </span>
+          <span class="go">下载 ↗</span>
+        </a>
+      </li>
+    </ul>
+  </section>
+
+  <p class="foot">
+    历史版本托管在 GitHub，网络不畅时请优先使用上方最新版。<br>
+    <a href="https://github.com/cxcc012/pep-word-cards-html">github.com/cxcc012/pep-word-cards-html</a>
+  </p>
+</div>
+
+<div class="sheet" id="sheet" aria-hidden="true">
+  <div class="sheet-box" role="dialog" aria-modal="true" aria-label="已开始下载">
+    <div class="ok">✓</div>
+    <h3>已开始下载</h3>
+    <p>如果没有反应，可能是下载被浏览器拦截，点击“重试”重新开始。</p>
+    <div class="sheet-actions">
+      <button class="btn btn-ghost" id="closeBtn" type="button">关闭</button>
+      <button class="btn btn-main" id="retryBtn" type="button">重试</button>
+    </div>
   </div>
+</div>
+
+<script>
+  var APK = "https://37p7p8zqcrvgy7lqiis.traesite.cn/PepWordCards-Android7.apk";
+  var sheet = document.getElementById("sheet");
+
+  function openSheet(){
+    sheet.classList.add("on");
+    sheet.setAttribute("aria-hidden", "false");
+  }
+  function closeSheet(){
+    sheet.classList.remove("on");
+    sheet.setAttribute("aria-hidden", "true");
+  }
+
+  document.getElementById("downloadBtn").addEventListener("click", function(){
+    var a = document.createElement("a");
+    a.href = APK;
+    a.download = "PepWordCards-Android7.apk";
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    openSheet();
+  });
+
+  document.getElementById("retryBtn").addEventListener("click", function(){
+    location.reload();
+  });
+  document.getElementById("closeBtn").addEventListener("click", closeSheet);
+  sheet.addEventListener("click", function(e){ if (e.target === sheet) closeSheet(); });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeSheet(); });
+</script>
 </body>
 </html>

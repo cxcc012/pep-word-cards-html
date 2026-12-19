@@ -1,7 +1,7 @@
 {
-  "versionCode": 22,
-  "versionName": "1.11.10",
-  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.10/PepWordCards-Android7.apk",
+  "versionCode": 23,
+  "versionName": "1.11.11",
+  "apkUrl": "https://github.com/cxcc012/pep-word-cards-html/releases/download/v1.11.11/PepWordCards-Android7.apk",
   "apkUrlCn": "https://37p7p8zqcrvgy7lqiis.traesite.cn/PepWordCards-Android7.apk",
-  "notes": "同步最新单词卡片页面，优化复习记录滑动删除体验；新增当前版本号显示。保留全部词表、1690 条离线发音及实时下载进度、百分比和 KB/s 速度显示。"
+  "notes": "测试更新"
 }
