@@ -10,14 +10,19 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.webkit.WebChromeClient;
@@ -32,10 +37,13 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import org.json.JSONArray;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -49,10 +57,18 @@ public class MainActivity extends Activity {
             "https://37p7p8zqcrvgy7lqiis.traesite.cn/";
 
     private static final int BUTTON_MARGIN_DP = 16;
+    private static final String ADDRESS_PREFS = "address_history";
+    private static final String ADDRESS_ITEMS = "items";
+    private static final int MAX_ADDRESS_HISTORY = 10;
+    private static final long VERSION_TAP_WINDOW_MS = 2000L;
 
     private WebView webView;
+    private WebView browserWebView;
     private TextView settingsButton;
+    private TextView versionText;
     private UpdateManager updateManager;
+    private int versionTapCount;
+    private long lastVersionTapAt;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -65,12 +81,34 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
+        browserWebView = new WebView(this);
+        browserWebView.setBackgroundColor(Color.WHITE);
+        browserWebView.setVisibility(View.GONE);
+        rootView.addView(browserWebView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        WebSettings browserSettings = browserWebView.getSettings();
+        browserSettings.setJavaScriptEnabled(true);
+        browserSettings.setDomStorageEnabled(true);
+        browserSettings.setAllowFileAccess(false);
+        browserSettings.setAllowContentAccess(false);
+        browserWebView.setWebViewClient(new WebViewClient());
+        browserWebView.setWebChromeClient(new WebChromeClient());
+
         settingsButton = createSettingsButton();
         FrameLayout.LayoutParams buttonParams = new FrameLayout.LayoutParams(dp(48), dp(48));
         buttonParams.gravity = Gravity.BOTTOM | Gravity.END;
         int margin = dp(BUTTON_MARGIN_DP);
         buttonParams.setMargins(margin, margin, margin, margin);
         rootView.addView(settingsButton, buttonParams);
+
+        versionText = createVersionText();
+        FrameLayout.LayoutParams versionParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        versionParams.gravity = Gravity.BOTTOM | Gravity.START;
+        versionParams.setMargins(margin, margin, margin, margin);
+        rootView.addView(versionText, versionParams);
 
         setContentView(rootView);
         enterFullscreen();
@@ -137,7 +175,7 @@ public class MainActivity extends Activity {
         });
 
         if (Build.VERSION.SDK_INT >= 35) {
-            webView.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            View.OnApplyWindowInsetsListener insetsListener = new View.OnApplyWindowInsetsListener() {
                 @Override
                 @SuppressWarnings("deprecation")
                 public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
@@ -154,9 +192,19 @@ public class MainActivity extends Activity {
                             settingsButton.setLayoutParams(params);
                         }
                     }
+                    if (versionText != null) {
+                        ViewGroup.LayoutParams params = versionText.getLayoutParams();
+                        if (params instanceof FrameLayout.LayoutParams) {
+                            ((FrameLayout.LayoutParams) params).bottomMargin =
+                                    dp(BUTTON_MARGIN_DP) + insets.getSystemWindowInsetBottom();
+                            versionText.setLayoutParams(params);
+                        }
+                    }
                     return insets;
                 }
-            });
+            };
+            webView.setOnApplyWindowInsetsListener(insetsListener);
+            browserWebView.setOnApplyWindowInsetsListener(insetsListener);
         }
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
@@ -167,7 +215,21 @@ public class MainActivity extends Activity {
         settingsButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showSettingsDialog();
+                if (browserWebView.getVisibility() == View.VISIBLE) {
+                    showWordCards();
+                } else {
+                    showSettingsDialog();
+                }
+            }
+        });
+        versionText.setOnClickListener(v -> {
+            long now = SystemClock.uptimeMillis();
+            if (now - lastVersionTapAt > VERSION_TAP_WINDOW_MS) versionTapCount = 0;
+            lastVersionTapAt = now;
+            versionTapCount++;
+            if (versionTapCount >= 5) {
+                versionTapCount = 0;
+                showAddressDialog();
             }
         });
         updateManager.start();
@@ -186,6 +248,124 @@ public class MainActivity extends Activity {
         button.setBackground(background);
         button.setElevation(dp(4));
         return button;
+    }
+
+    private TextView createVersionText() {
+        TextView view = new TextView(this);
+        view.setText("v" + BuildConfig.VERSION_NAME);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        view.setTextColor(Color.parseColor("#7A8494"));
+        view.setGravity(Gravity.CENTER);
+        view.setPadding(dp(10), dp(8), dp(10), dp(8));
+        view.setContentDescription("当前版本 " + BuildConfig.VERSION_NAME);
+        return view;
+    }
+
+    private void showAddressDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20), dp(8), dp(20), 0);
+
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("输入网址");
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        content.addView(input, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final ArrayList<String> history = getAddressHistory();
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(content)
+                .setPositiveButton("打开", null)
+                .setNegativeButton("取消", null)
+                .create();
+
+        if (!history.isEmpty()) {
+            ListView list = new ListView(this);
+            list.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, history));
+            list.setOnItemClickListener((parent, view, position, id) -> {
+                dialog.dismiss();
+                openAddress(history.get(position));
+            });
+            content.addView(list, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(240)));
+        }
+
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String url = normalizeAddress(input.getText().toString());
+                    if (url == null) {
+                        input.setError("请输入有效网址");
+                        return;
+                    }
+                    dialog.dismiss();
+                    openAddress(url);
+                }));
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(R.drawable.bg_dialog);
+        }
+    }
+
+    private ArrayList<String> getAddressHistory() {
+        ArrayList<String> items = new ArrayList<>();
+        try {
+            String raw = getSharedPreferences(ADDRESS_PREFS, MODE_PRIVATE)
+                    .getString(ADDRESS_ITEMS, "[]");
+            JSONArray saved = new JSONArray(raw);
+            for (int i = 0; i < saved.length(); i++) {
+                String url = saved.optString(i, "");
+                if (!url.isEmpty()) items.add(url);
+            }
+        } catch (Exception ignored) {
+        }
+        return items;
+    }
+
+    private void rememberAddress(String url) {
+        ArrayList<String> items = getAddressHistory();
+        items.remove(url);
+        items.add(0, url);
+        while (items.size() > MAX_ADDRESS_HISTORY) items.remove(items.size() - 1);
+        JSONArray saved = new JSONArray();
+        for (String item : items) saved.put(item);
+        getSharedPreferences(ADDRESS_PREFS, MODE_PRIVATE).edit()
+                .putString(ADDRESS_ITEMS, saved.toString()).apply();
+    }
+
+    private String normalizeAddress(String input) {
+        String value = input == null ? "" : input.trim();
+        if (value.isEmpty()) return null;
+        if (!value.contains("://")) value = "https://" + value;
+        Uri uri = Uri.parse(value);
+        if (!isWebLink(uri) || uri.getHost() == null || uri.getHost().trim().isEmpty()) {
+            return null;
+        }
+        return uri.toString();
+    }
+
+    private void openAddress(String url) {
+        rememberAddress(url);
+        browserWebView.setVisibility(View.VISIBLE);
+        webView.setVisibility(View.GONE);
+        versionText.setVisibility(View.GONE);
+        settingsButton.setText("返回");
+        settingsButton.setContentDescription("返回");
+        browserWebView.loadUrl(url);
+    }
+
+    private void showWordCards() {
+        if (browserWebView == null) return;
+        boolean wasVisible = browserWebView.getVisibility() == View.VISIBLE;
+        browserWebView.stopLoading();
+        if (wasVisible) browserWebView.loadUrl("about:blank");
+        browserWebView.setVisibility(View.GONE);
+        webView.setVisibility(View.VISIBLE);
+        versionText.setVisibility(View.VISIBLE);
+        settingsButton.setText("设置");
+        settingsButton.setContentDescription("设置");
     }
 
     private void showSettingsDialog() {
@@ -365,6 +545,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (browserWebView != null && browserWebView.getVisibility() == View.VISIBLE) {
+            showWordCards();
+            return;
+        }
         if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
@@ -401,6 +585,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStop() {
+        if (!isChangingConfigurations()) showWordCards();
+        super.onStop();
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         webView.saveState(outState);
         super.onSaveInstanceState(outState);
@@ -409,6 +599,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (updateManager != null) updateManager.destroy();
+        if (browserWebView != null) {
+            browserWebView.stopLoading();
+            browserWebView.setWebChromeClient(null);
+            browserWebView.setWebViewClient(null);
+            browserWebView.destroy();
+        }
         if (webView != null) {
             webView.stopLoading();
             webView.setWebChromeClient(null);
