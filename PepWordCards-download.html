@@ -275,7 +275,7 @@
   <div class="sheet-box" role="dialog" aria-modal="true" aria-label="已开始下载">
     <div class="ok">✓</div>
     <h3>已开始下载</h3>
-    <p>如果没有反应，可能是下载被浏览器拦截，点击“重试”重新开始。</p>
+    <p id="sheetTip">如果没有反应，可能是下载被浏览器拦截，点击“重试”重新下载。</p>
     <div class="sheet-actions">
       <button class="btn btn-ghost" id="closeBtn" type="button">关闭</button>
       <button class="btn btn-main" id="retryBtn" type="button">重试</button>
@@ -296,19 +296,26 @@
     sheet.setAttribute("aria-hidden", "true");
   }
 
-  document.getElementById("downloadBtn").addEventListener("click", function(){
+  function startDownload(){
     var a = document.createElement("a");
-    a.href = APK;
+    a.href = APK + "?r=" + Date.now();
     a.download = "PepWordCards-Android7.apk";
     a.rel = "noopener";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+  }
+
+  document.getElementById("downloadBtn").addEventListener("click", function(){
+    startDownload();
+    document.getElementById("sheetTip").textContent =
+      "如果没有反应，可能是下载被浏览器拦截，点击“重试”重新下载。";
     openSheet();
   });
 
   document.getElementById("retryBtn").addEventListener("click", function(){
-    location.reload();
+    startDownload();
+    document.getElementById("sheetTip").textContent = "已重新开始下载，请稍候…";
   });
   document.getElementById("closeBtn").addEventListener("click", closeSheet);
   sheet.addEventListener("click", function(e){ if (e.target === sheet) closeSheet(); });
