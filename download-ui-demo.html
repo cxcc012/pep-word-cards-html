@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>下载提示弹窗</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{min-height:100vh;padding:24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#f5f7ff}
+  body.sheet-open{overflow:hidden}
+  .download-button{display:block;width:100%;max-width:520px;margin:40px auto;padding:16px;border:0;border-radius:16px;color:#fff;font-size:17px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#4f7cff,#7b5cff);box-shadow:0 12px 26px rgba(79,124,255,.32)}
+  .download-mask{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-end;justify-content:center;padding:16px;background:rgba(16,24,40,.44);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .24s ease,visibility .24s ease}
+  .download-mask.is-open{opacity:1;visibility:visible;pointer-events:auto}
+  .download-sheet{width:100%;max-width:520px;padding:26px 22px calc(20px + env(safe-area-inset-bottom));border-radius:24px;background:#fff;text-align:center;box-shadow:0 24px 64px rgba(16,24,40,.20);transform:translateY(calc(100% + 32px));opacity:.6;transition:transform .34s cubic-bezier(.22,1,.36,1),opacity .24s ease}
+  .download-mask.is-open .download-sheet{transform:translateY(0);opacity:1}
+  .success-icon{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;background:#e7f8f0;display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.55) rotate(-10deg)}
+  .download-mask.is-open .success-icon{animation:success-pop .42s cubic-bezier(.34,1.56,.64,1) .12s forwards}
+  .success-icon svg{width:40px;height:40px;overflow:visible}
+  .success-circle{fill:none;stroke:#12b76a;stroke-width:2;stroke-linecap:round;stroke-dasharray:126;stroke-dashoffset:126;opacity:.25}
+  .success-check{fill:none;stroke:#12b76a;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:36;stroke-dashoffset:36}
+  .download-mask.is-open .success-circle{animation:draw-line .45s ease .25s forwards}
+  .download-mask.is-open .success-check{animation:draw-line .30s ease .48s forwards}
+  .download-sheet h2{color:#101828;font-size:21px;font-weight:800}
+  .download-tip{margin-top:10px;color:#667085;font-size:14px;line-height:1.8}
+  .sheet-actions{display:flex;gap:12px;margin-top:22px}
+  .sheet-button{flex:1;min-height:52px;border:0;border-radius:15px;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;transition:transform .15s ease,filter .15s ease,box-shadow .15s ease}
+  .sheet-button:active{transform:scale(.97);filter:brightness(.96)}
+  .close-button{color:#344054;background:#f2f4f7}
+  .retry-button{color:#fff;background:linear-gradient(135deg,#4f7cff,#7b5cff);box-shadow:0 8px 18px rgba(79,124,255,.25)}
+  @keyframes success-pop{0%{opacity:0;transform:scale(.55) rotate(-10deg)}70%{opacity:1;transform:scale(1.08) rotate(2deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+  @keyframes draw-line{to{stroke-dashoffset:0}}
+  @media (prefers-reduced-motion:reduce){.download-mask,.download-sheet,.sheet-button{transition:none}.download-mask.is-open .success-icon{animation:none;opacity:1;transform:none}.success-circle,.success-check{animation:none!important;stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<button class="download-button" id="openSheet" type="button">下载 APK</button>
+
+<div class="download-mask" id="downloadMask" aria-hidden="true">
+  <section class="download-sheet" role="dialog" aria-modal="true" aria-labelledby="downloadTitle">
+    <div class="success-icon" aria-hidden="true">
+      <svg viewBox="0 0 48 48">
+        <circle class="success-circle" cx="24" cy="24" r="20"></circle>
+        <path class="success-check" d="M14 24.5 L21 31 L34 17"></path>
+      </svg>
+    </div>
+    <h2 id="downloadTitle">已开始下载</h2>
+    <p class="download-tip" id="downloadTip">如果没有反应，可能是下载被浏览器拦截，点击“重试”重新下载。</p>
+    <div class="sheet-actions">
+      <button class="sheet-button close-button" id="closeSheet" type="button">关闭</button>
+      <button class="sheet-button retry-button" id="retryDownload" type="button">重试</button>
+    </div>
+  </section>
+</div>
+
+<script>
+  // 替换成你的 APK 下载地址
+  const APK_URL = "https://example.com/app.apk";
+  const mask = document.getElementById("downloadMask");
+  const tip = document.getElementById("downloadTip");
+  const closeButton = document.getElementById("closeSheet");
+
+  function openDownloadSheet(){
+    tip.textContent = "如果没有反应，可能是下载被浏览器拦截，点击“重试”重新下载。";
+    mask.classList.add("is-open");
+    mask.setAttribute("aria-hidden","false");
+    document.body.classList.add("sheet-open");
+    window.setTimeout(()=>closeButton.focus(),350);
+  }
+
+  function closeDownloadSheet(){
+    mask.classList.remove("is-open");
+    mask.setAttribute("aria-hidden","true");
+    document.body.classList.remove("sheet-open");
+  }
+
+  function startDownload(){
+    const link = document.createElement("a");
+    link.href = APK_URL + "?r=" + Date.now();
+    link.download = "app.apk";
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  document.getElementById("openSheet").addEventListener("click",()=>{
+    startDownload();
+    openDownloadSheet();
+  });
+  closeButton.addEventListener("click",closeDownloadSheet);
+  document.getElementById("retryDownload").addEventListener("click",()=>{
+    startDownload();
+    tip.textContent = "已重新开始下载，请稍候…";
+  });
+  mask.addEventListener("click",event=>{
+    if(event.target===mask) closeDownloadSheet();
+  });
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&mask.classList.contains("is-open")) closeDownloadSheet();
+  });
+</script>
+</body>
+</html>
